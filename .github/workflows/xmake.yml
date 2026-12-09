@@ -227,13 +227,34 @@ jobs:
       - name: Setup QtIFW
         shell: pwsh
         run: |
+          function Find-BinaryCreator($root) {
+            (Get-ChildItem -Path $root -Filter binarycreator.exe -Recurse -ErrorAction SilentlyContinue |
+              Select-Object -First 1).DirectoryName
+          }
+          $qtifwPath = $null
+
+          # 1. Pinned build. download.qt.io can answer with a small error page
+          #    instead of the archive, so verify it before extracting.
           $url = "https://download.qt.io/online/qtsdkrepository/windows_x86/ifw/tools_ifw_411/qt.tools.ifw.411/4.11.0-0-202603231357ifw-win-x64.7z"
-          curl.exe -L $url -o qtifw.7z
-          7z x qtifw.7z -oqtifw
-          $qtifwPath = (Get-ChildItem -Path qtifw -Filter binarycreator.exe -Recurse | Select-Object -First 1).DirectoryName
-          if (-not $qtifwPath) { throw "Could not find binarycreator.exe in qtifw package" }
+          curl.exe -L --fail --retry 3 --retry-delay 5 $url -o qtifw.7z
+          if ($LASTEXITCODE -eq 0 -and (Test-Path qtifw.7z) -and (Get-Item qtifw.7z).Length -gt 1MB) {
+            7z x qtifw.7z -oqtifw
+            if ($LASTEXITCODE -eq 0) { $qtifwPath = Find-BinaryCreator "qtifw" }
+          } else {
+            Write-Warning "Pinned QtIFW download failed or is not an archive; falling back to aqt."
+          }
+          Remove-Item qtifw.7z -ErrorAction SilentlyContinue
+
+          # 2. Fallback: let aqt resolve whichever QtIFW build is currently published.
+          if (-not $qtifwPath) {
+            python -m pip install "git+https://github.com/miurahr/aqtinstall.git"
+            python -m aqt install-tool windows desktop tools_ifw --outputdir "$env:RUNNER_TEMP/qtifw-aqt"
+            $qtifwPath = Find-BinaryCreator "$env:RUNNER_TEMP/qtifw-aqt"
+          }
+
+          if (-not $qtifwPath) { throw "Could not find binarycreator.exe: pinned download and aqt install both failed" }
+          echo "Using QtIFW at $qtifwPath"
           echo "QTIFW_PATH=$qtifwPath" >> $env:GITHUB_ENV
-          Remove-Item qtifw.7z
 
       - name: Download FluidSynth
         uses: actions/download-artifact@v8
