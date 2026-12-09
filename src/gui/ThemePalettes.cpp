@@ -287,6 +287,17 @@ QString getLogicWidgetStyleSheet(const QString &objectName) {
             "QSlider#xivMasterVolume::add-page:horizontal { border-radius:4px; background:#1B1B1D; }"
             "QSlider#xivMasterVolume::handle:horizontal { width:10px; margin:-6px 0; border-radius:3px;"
             " border:1px solid #1E1E20;"
+            " background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #E4E4E6,stop:1 #A8A8AC); }"
+            // Zoom sliders: the same strip, filled in Logic blue instead of level green.
+            "QSlider#xivVerticalZoom, QSlider#xivHorizontalZoom { min-height:22px; }"
+            "QSlider#xivVerticalZoom::groove:horizontal, QSlider#xivHorizontalZoom::groove:horizontal {"
+            " height:6px; border-radius:3px; background:#1B1B1D; border:1px solid #101011; }"
+            "QSlider#xivVerticalZoom::sub-page:horizontal, QSlider#xivHorizontalZoom::sub-page:horizontal {"
+            " border-radius:3px; background:#3D82DE; border:1px solid #24579E; }"
+            "QSlider#xivVerticalZoom::add-page:horizontal, QSlider#xivHorizontalZoom::add-page:horizontal {"
+            " border-radius:3px; background:#1B1B1D; }"
+            "QSlider#xivVerticalZoom::handle:horizontal, QSlider#xivHorizontalZoom::handle:horizontal {"
+            " width:10px; margin:-6px 0; border-radius:3px; border:1px solid #1E1E20;"
             " background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #E4E4E6,stop:1 #A8A8AC); }");
     }
     if (objectName == QLatin1String("ffxivPianoHeader")) {

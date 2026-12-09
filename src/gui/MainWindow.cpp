@@ -1642,7 +1642,10 @@ MainWindow::MainWindow(QString initFile)
     auto *verticalZoom = new QSlider(Qt::Horizontal, controlBar);
     verticalZoom->setRange(84, 180);
     verticalZoom->setValue(84);
-    verticalZoom->setMaximumWidth(80);
+    // Fixed width: with only a maximum, a crowded control bar squeezed the
+    // slider down to its bare handle, which looked like an empty box.
+    verticalZoom->setObjectName(QStringLiteral("xivVerticalZoom"));
+    verticalZoom->setFixedWidth(80);
     verticalZoom->setToolTip(tr("Arrangement vertical zoom"));
     bar->addWidget(new xiv::ZoomIndicator(true, controlBar));
     bar->addWidget(verticalZoom);
@@ -1661,7 +1664,8 @@ MainWindow::MainWindow(QString initFile)
     auto *horizontalZoom = new QSlider(Qt::Horizontal, controlBar);
     horizontalZoom->setRange(0, 100);
     horizontalZoom->setValue(50);
-    horizontalZoom->setMaximumWidth(80);
+    horizontalZoom->setObjectName(QStringLiteral("xivHorizontalZoom"));
+    horizontalZoom->setFixedWidth(80);
     horizontalZoom->setToolTip(tr("Arrangement horizontal zoom"));
     bar->addWidget(new xiv::ZoomIndicator(false, controlBar));
     bar->addWidget(horizontalZoom);
