@@ -151,6 +151,7 @@ namespace ThemePalettes {
         bool ff7Window = false;           ///< FF7-style windows: four-corner colour blend, silver frame
 
         QColor iconTint;                  ///< invalid = original (black) icons
+        QColor glyph;                     ///< Painted button glyphs (invalid = Logic's mapping)
         QColor caption;                   ///< Windows title bar colour
         QString extraStyleSheet;          ///< Appended to the application stylesheet
         QHash<QString, QString> extraWidgetStyleSheet; ///< Appended per panel objectName
@@ -169,11 +170,10 @@ namespace ThemePalettes {
     QImage ff7WindowImage(const QColor corners[4], int width, int height, bool frame);
 
     /**
-     * \brief Stylesheet rules that give panels, menus and dialogs FF7-style windows,
-     * using a generated image of the four corner colours (top-left, top-right,
-     * bottom-left, bottom-right).
+     * \brief Stylesheet rules for FF7-style windows: windows are painted as one blend
+     * of the four corner colours (see Appearance), so panels on top are see-through.
      */
-    QString ff7WindowStyleSheet(const QColor corners[4]);
+    QString ff7WindowStyleSheet();
 
     /** \brief Recolours a Logic-skin colour for a skin built on Logic. */
     QColor recolor(const QColor &color, const SkinSpec &spec);

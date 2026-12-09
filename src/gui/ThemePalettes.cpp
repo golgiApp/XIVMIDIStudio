@@ -198,7 +198,29 @@ QPalette getLogicPalette() {
     return palette;
 }
 
+// Windows 11 style drop-down chevron in the given colour (cached as a temp PNG).
+static QString chevronPath(const QColor &color) {
+    const QString path = QDir::tempPath() + QStringLiteral("/xms-chevron-%1.png").arg(color.name().mid(1));
+    if (!QFile::exists(path)) {
+        QImage img(20, 12, QImage::Format_ARGB32_Premultiplied);
+        img.fill(Qt::transparent);
+        QPainter p(&img);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(color, 2.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPolyline(QPolygonF{QPointF(3, 3), QPointF(10, 9), QPointF(17, 3)});
+        p.end();
+        img.save(path);
+    }
+    return QDir::fromNativeSeparators(path);
+}
+
+static QString logicStyleSheetTemplate();
+
 QString getLogicStyleSheet() {
+    return logicStyleSheetTemplate().replace(QLatin1String("XMS_CHEVRON"), chevronPath(QColor(212, 212, 215)));
+}
+
+static QString logicStyleSheetTemplate() {
     return QStringLiteral(R"QSS(
         QMainWindow, QDialog { background-color:#2e2e30; }
         QMenuBar { background-color:#2a2a2c; color:#CFCFD2; border-bottom:1px solid #161617; }
@@ -238,11 +260,21 @@ QString getLogicStyleSheet() {
         QAbstractSpinBox {
             color:#D4D4D7; background-color:#1e1e20;
             selection-background-color:#3D82DE; selection-color:#FFFFFF; }
-        QComboBox { color:#D4D4D7; selection-background-color:#3D82DE; selection-color:#FFFFFF; }
+        QComboBox { color:#D4D4D7; selection-background-color:#3D82DE; selection-color:#FFFFFF;
+            border:1px solid #4a4a4e; border-bottom-color:#5e5e62; border-radius:4px;
+            padding:1px 18px 1px 7px; min-height:20px; }
+        QComboBox:hover { border-color:#5a5a5e; }
+        QComboBox:on, QComboBox:focus { border-bottom:1px solid #3D82DE; }
         QComboBox:!editable { background-color:#3a3a3d; }
+        QComboBox:!editable:hover { background-color:#424245; }
         QComboBox:editable { background-color:#1e1e20; }
-        QComboBox QAbstractItemView { background-color:#2a2a2c; color:#D4D4D7;
-            selection-background-color:#3D82DE; selection-color:#FFFFFF; border:1px solid #121213; }
+        QComboBox::drop-down { subcontrol-origin:padding; subcontrol-position:center right;
+            width:18px; border:0; background:transparent; }
+        QComboBox::down-arrow { image:url(XMS_CHEVRON); width:10px; height:6px; }
+        QComboBox::down-arrow:on { top:1px; }
+        QComboBox QAbstractItemView { background-color:#2a2a2c; color:#D4D4D7; outline:0; padding:4px;
+            selection-background-color:#3D82DE; selection-color:#FFFFFF; border:1px solid #121213; border-radius:6px; }
+        QComboBox QAbstractItemView::item { min-height:24px; padding:0 6px; border-radius:4px; }
         QComboBox:disabled, QAbstractSpinBox:disabled, QLineEdit:disabled {
             color:#8C8C91; background-color:#343437; }
         QGroupBox { border:1px solid #444447; border-radius:4px; margin-top:10px; }
@@ -409,8 +441,9 @@ QPalette getSkinPalette(const SkinSpec &spec) {
 }
 
 QString getSkinStyleSheet(const SkinSpec &spec) {
-    return mapStyleSheetColors(getLogicStyleSheet(),
+    return mapStyleSheetColors(logicStyleSheetTemplate(),
                                [&spec](const QColor &c) { return recolor(c, spec); })
+               .replace(QLatin1String("XMS_CHEVRON"), chevronPath(recolor(QColor(212, 212, 215), spec)))
            + spec.extraStyleSheet;
 }
 
@@ -877,13 +910,13 @@ static SkinSpec makeFFClassic() {
 // rows that light up in a left-to-right blue gradient, clean techno type.
 static SkinSpec makeFFModern() {
     SkinSpec s;
-    s.curve = {{0.00f, 0.03f}, {0.07f, 0.06f}, {0.12f, 0.09f}, {0.20f, 0.13f}, {0.35f, 0.22f},
-               {0.60f, 0.58f}, {0.85f, 0.90f}, {1.00f, 0.98f}};
-    s.greyHue = 216.0f; s.greySat = 0.65f; s.greySatFade = true;
-    s.accentHue = 208.0f; s.accentSatScale = 1.0f; s.accentLightScale = 1.0f;
+    s.curve = {{0.00f, 0.06f}, {0.07f, 0.11f}, {0.12f, 0.16f}, {0.20f, 0.22f}, {0.35f, 0.33f},
+               {0.60f, 0.62f}, {0.85f, 0.92f}, {1.00f, 0.98f}};
+    s.greyHue = 214.0f; s.greySat = 0.85f; s.greySatFade = true;
+    s.accentHue = 206.0f; s.accentSatScale = 1.0f; s.accentLightScale = 1.15f;
 
-    s.stripWhite = QColor(12, 26, 54);
-    s.stripBlack = QColor(8, 18, 40);
+    s.stripWhite = QColor(20, 48, 104);
+    s.stripBlack = QColor(14, 36, 84);
     s.keyWhite = QColor(214, 228, 246);
     s.keyBlack = QColor(8, 14, 30);
     s.keyWhiteHover = QColor(180, 214, 255);
@@ -892,20 +925,20 @@ static SkinSpec makeFFModern() {
     s.keyBlackSelected = QColor(30, 100, 190);
     s.keyWhiteActive = QColor(80, 170, 255);
     s.keyBlackActive = QColor(30, 120, 230);
-    s.rulerBackground = QColor(10, 22, 48);
-    s.velocityBackground = QColor(6, 14, 32);
-    s.velocityGrid = QColor(22, 48, 90);
+    s.rulerBackground = QColor(18, 44, 100);
+    s.velocityBackground = QColor(12, 30, 72);
+    s.velocityGrid = QColor(34, 76, 150);
     s.measureText = QColor(190, 220, 255);
-    s.measureBar = QColor(18, 44, 92);
-    s.measureLine = QColor(50, 120, 220);
-    s.timelineGrid = QColor(26, 56, 104);
+    s.measureBar = QColor(28, 72, 150);
+    s.measureLine = QColor(70, 150, 255);
+    s.timelineGrid = QColor(40, 90, 170);
     s.keyLineHighlight = QColor(80, 170, 255, 45);
 
-    s.header = QColor(10, 28, 64);
-    s.headerSelected = QColor(22, 60, 124);
-    s.lane = QColor(6, 14, 32);
-    s.laneSelected = QColor(10, 24, 52);
-    s.headerDivider = QColor(56, 132, 230);
+    s.header = QColor(18, 52, 120);
+    s.headerSelected = QColor(34, 92, 190);
+    s.lane = QColor(12, 30, 72);
+    s.laneSelected = QColor(18, 42, 98);
+    s.headerDivider = QColor(80, 165, 255);
     s.headerName = QColor(236, 244, 255);
     s.headerDetail = QColor(110, 180, 255);
 
@@ -923,45 +956,45 @@ static SkinSpec makeFFModern() {
 
     s.muteOn = QColor(70, 160, 255); s.muteOnBottom = QColor(30, 110, 220);
     s.soloOn = QColor(240, 210, 110); s.soloOnBottom = QColor(214, 176, 60);
-    s.instrumentFill = QColor(12, 34, 80); s.instrumentBorder = QColor(60, 140, 240);
+    s.instrumentFill = QColor(20, 60, 140); s.instrumentBorder = QColor(90, 175, 255);
 
     s.fontFamily = QStringLiteral("Rajdhani");
     s.headingFamily = QStringLiteral("Rajdhani");
     s.iconTint = QColor(200, 226, 255);
-    s.caption = QColor(6, 14, 32);
+    s.caption = QColor(12, 30, 72);
     s.extraStyleSheet = QStringLiteral(
         "QWidget { font-family:'Rajdhani'; font-weight:600; }"
-        "QMenuBar { background:#050C1C; color:#DCEBFF; border-bottom:1px solid #2F78D6; }"
+        "QMenuBar { background:#0B1F4A; color:#DCEBFF; border-bottom:1px solid #3D92FF; }"
         "QMenuBar::item:selected, QMenuBar::item:pressed, QMenu::item:selected { color:#FFFFFF; border-radius:0;"
-        " background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #2F78D6,stop:1 rgba(47,120,214,0)); }"
-        "QMenu { background:rgba(6,16,38,240); border:1px solid #2F78D6; }"
+        " background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #3D92FF,stop:1 rgba(47,120,214,0)); }"
+        "QMenu { background:rgba(12,32,78,240); border:1px solid #3D92FF; }"
         "QToolButton { border-radius:0; }"
         "QToolButton:checked, QPushButton:pressed, QPushButton:checked { color:#FFFFFF; border:1px solid #63A8FF;"
-        " background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #2F78D6,stop:1 #0C2A5C); }"
-        "QPushButton { border-radius:0; border:1px solid #234E8C; color:#DCEBFF; background:#0A1A3A; }"
+        " background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #3D92FF,stop:1 #16449A); }"
+        "QPushButton { border-radius:0; border:1px solid #3470C8; color:#DCEBFF; background:#12306A; }"
         "QPushButton:hover { border-color:#63A8FF; }"
-        "QGroupBox { border:1px solid #2F78D6; border-radius:0; }"
+        "QGroupBox { border:1px solid #3D92FF; border-radius:0; }"
         "QGroupBox::title { color:#8CC4FF; }"
         "QTabBar::tab { border-radius:0; } QTabBar::tab:selected { color:#FFFFFF; border-bottom:2px solid #63A8FF; }");
     const QString glass = QStringLiteral(
-        " QToolButton { color:#DCEBFF; border:1px solid #234E8C; border-radius:0; background:rgba(10,30,70,200); }"
+        " QToolButton { color:#DCEBFF; border:1px solid #3470C8; border-radius:0; background:rgba(20,56,124,220); }"
         " QToolButton:hover:enabled { border-color:#63A8FF; }"
         " QToolButton:checked { color:#FFFFFF; border-color:#63A8FF;"
-        " background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #2F78D6,stop:1 #0C2A5C); }");
+        " background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #3D92FF,stop:1 #16449A); }");
     s.extraWidgetStyleSheet.insert(QStringLiteral("xivControlBar"),
-        QStringLiteral("QWidget#xivControlBar { border-bottom:1px solid #2F78D6;"
-                       " background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #0C2656,stop:0.6 #071530,stop:1 #050C1C); }"
-                       "QWidget#xivLcd { border:1px solid #2F78D6; border-radius:0; background:rgba(4,12,30,230); }"
+        QStringLiteral("QWidget#xivControlBar { border-bottom:1px solid #3D92FF;"
+                       " background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #1A4A9C,stop:0.6 #0E2C68,stop:1 #0B1F4A); }"
+                       "QWidget#xivLcd { border:1px solid #3D92FF; border-radius:0; background:rgba(8,26,66,230); }"
                        "QWidget#xivControlBar QLabel[xivReadout=\"true\"] { color:#EAF4FF; font-family:'Rajdhani'; }"
                        "QWidget#xivControlBar QLabel[xivCaption=\"true\"] { color:#63A8FF; }")
         + QString(glass).replace(QLatin1String(" QToolButton"), QLatin1String(" QWidget#xivControlBar QToolButton")));
     s.extraWidgetStyleSheet.insert(QStringLiteral("ffxivPianoHeader"),
-        QStringLiteral("QWidget#ffxivPianoHeader { border-top:1px solid #2F78D6; border-bottom:1px solid #2F78D6;"
-                       " background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #0C2656,stop:1 #050C1C); }")
+        QStringLiteral("QWidget#ffxivPianoHeader { border-top:1px solid #3D92FF; border-bottom:1px solid #3D92FF;"
+                       " background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #1A4A9C,stop:1 #0B1F4A); }")
         + QString(glass).replace(QLatin1String(" QToolButton"), QLatin1String(" QWidget#ffxivPianoHeader QToolButton")));
     s.extraWidgetStyleSheet.insert(QStringLiteral("xivInspector"),
-        QStringLiteral("QWidget#xivInspector { background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #0C2656,stop:1 #050C1C); }"
-                       "QWidget#xivInspector QGroupBox { background:rgba(6,16,38,200); border:1px solid #2F78D6;"
+        QStringLiteral("QWidget#xivInspector { background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #1A4A9C,stop:1 #0B1F4A); }"
+                       "QWidget#xivInspector QGroupBox { background:rgba(14,36,86,210); border:1px solid #3D92FF;"
                        " border-radius:0; color:#DCEBFF; }"
                        "QWidget#xivInspector QGroupBox::title { color:#8CC4FF; }")
         + QString(glass).replace(QLatin1String(" QToolButton"), QLatin1String(" QWidget#xivInspector QToolButton")));
@@ -1019,7 +1052,8 @@ static SkinSpec makeFFXivDark() {
 
     s.fontFamily = QStringLiteral("Fira Sans");
     s.headingFamily = QStringLiteral("Oswald");
-    s.iconTint = QColor(236, 228, 210);
+    s.iconTint = QColor(222, 186, 104);
+    s.glyph = QColor(222, 186, 104);
     s.caption = QColor(44, 43, 41);
     s.extraStyleSheet = QStringLiteral(
         "QWidget { font-family:'Fira Sans'; }"
@@ -1055,6 +1089,8 @@ static SkinSpec makeFFXivDark() {
                        " background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #24231F,stop:1 #34322E); }"
                        "QWidget#xivControlBar QLabel[xivReadout=\"true\"] { color:#F4EAD0; font-family:'Oswald'; }"
                        "QWidget#xivControlBar QLabel[xivCaption=\"true\"] { color:#C4A056; }"
+                       "QSlider#xivMasterVolume::sub-page:horizontal { border:1px solid #5A1412;"
+                       " background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #E0544A,stop:1 #9C2420); }"
                        "QSlider#xivVerticalZoom::sub-page:horizontal, QSlider#xivHorizontalZoom::sub-page:horizontal {"
                        " background:#C4A056; border-color:#7A6230; }")
         + QString(xiv).replace(QLatin1String(" QToolButton"), QLatin1String(" QWidget#xivControlBar QToolButton")));
@@ -1124,24 +1160,15 @@ QImage ff7WindowImage(const QColor corners[4], int width, int height, bool frame
     return img;
 }
 
-QString ff7WindowStyleSheet(const QColor corners[4]) {
-    // A framed nine-slice image (the corner slices hold the rounded frame) and a
-    // frameless one for flat panels. Qt stretches the centre smoothly.
-    const QString dir = QDir::tempPath();
-    QString key;
-    for (int i = 0; i < 4; ++i) key += corners[i].name().mid(1);
-    const QString framed = dir + QStringLiteral("/xms-ff7-window-%1.png").arg(key);
-    const QString flat = dir + QStringLiteral("/xms-ff7-panel-%1.png").arg(key);
-    if (!QFile::exists(framed)) ff7WindowImage(corners, 96, 96, true).save(framed);
-    if (!QFile::exists(flat)) ff7WindowImage(corners, 64, 64, false).save(flat);
-    const QString w = QStringLiteral("border-image:url(%1) 8 8 8 8 stretch stretch; border-width:8px;").arg(framed);
-    const QString f = QStringLiteral("border-image:url(%1) 0 0 0 0 stretch stretch; border:0;").arg(flat);
+QString ff7WindowStyleSheet() {
+    // Each window (main window, dialogs, menus) is painted as one smooth blend of
+    // the four corners by Appearance; panels on top are see-through so it shows.
     return QStringLiteral(
-               "QMenu, QDialog, QMessageBox, QToolTip { %1 }"
-               "QMenu { padding:2px; }"
-               "QMainWindow { %2 }"
-               "QWidget#xivControlBar, QWidget#ffxivPianoHeader, QWidget#xivInspector { %2 }")
-        .arg(w, f);
+        "QMainWindow, QDialog, QMessageBox, QMenu { background:transparent; }"
+        "QMenu { border:2px solid #D2D2DC; border-radius:0; padding:3px; }"
+        "QMenuBar, QToolBar, QStatusBar { background:transparent; }"
+        "QWidget#xivControlBar, QWidget#ffxivPianoHeader, QWidget#xivInspector {"
+        " background:transparent; border-image:none; }");
 }
 
 const SkinSpec &skinSpec(int applicationTheme) {

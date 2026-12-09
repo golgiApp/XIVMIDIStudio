@@ -1,5 +1,7 @@
 #include "Appearance.h"
 #include <QStyleFactory>
+#include <QPainter>
+#include <QHash>
 #include <QStyleHints>
 #include <QMessageBox>
 #include <QTimer>
@@ -1226,26 +1228,48 @@ void Appearance::setFf7WindowColors(const QList<QColor> &colors) {
 }
 
 QImage Appearance::ff7WindowImage(const QSize &size, bool frame) {
-    static QImage cached;
-    static QSize cachedSize;
-    static bool cachedFrame = false;
+    // A few windows (main window, a dialog, a menu) are open at once; cache each size.
+    static QHash<QString, QImage> cache;
     static QList<QColor> cachedColors;
-    if (cached.isNull() || cachedSize != size || cachedFrame != frame || cachedColors != _ff7WindowColors) {
-        const QColor corners[4] = {_ff7WindowColors.value(0), _ff7WindowColors.value(1),
-                                   _ff7WindowColors.value(2), _ff7WindowColors.value(3)};
-        cached = ThemePalettes::ff7WindowImage(corners, std::max(2, size.width()), std::max(2, size.height()), frame);
-        cachedSize = size;
-        cachedFrame = frame;
+    if (cachedColors != _ff7WindowColors) {
+        cache.clear();
         cachedColors = _ff7WindowColors;
     }
-    return cached;
+    const QSize s(std::max(2, size.width()), std::max(2, size.height()));
+    const QString key = QStringLiteral("%1x%2%3").arg(s.width()).arg(s.height()).arg(frame ? 'f' : 'p');
+    auto it = cache.constFind(key);
+    if (it != cache.constEnd()) return it.value();
+    if (cache.size() > 12) cache.clear();
+    const QColor corners[4] = {_ff7WindowColors.value(0), _ff7WindowColors.value(1),
+                               _ff7WindowColors.value(2), _ff7WindowColors.value(3)};
+    const QImage img = ThemePalettes::ff7WindowImage(corners, s.width(), s.height(), frame);
+    cache.insert(key, img);
+    return img;
+}
+
+namespace {
+// FF Classic: paints each window (main window, dialogs, menus) as one smooth blend
+// of the four corner colours, before the window draws its (see-through) contents.
+class Ff7WindowPainter : public QObject {
+public:
+    using QObject::QObject;
+    bool eventFilter(QObject *obj, QEvent *event) override {
+        if (event->type() != QEvent::Paint || !obj->isWidgetType()) return false;
+        if (!Appearance::isLogicFamily() || !Appearance::skinSpec().ff7Window) return false;
+        QWidget *w = static_cast<QWidget *>(obj);
+        if (!w->isWindow()) return false;
+        const bool mainWindow = w->inherits("QMainWindow");
+        if (!mainWindow && !w->inherits("QDialog") && !w->inherits("QMenu")) return false;
+        QPainter p(w);
+        p.drawImage(w->rect(), Appearance::ff7WindowImage(w->size(), w->inherits("QDialog")));
+        return false;
+    }
+};
 }
 
 static QString ff7WindowRules() {
     if (!Appearance::isLogicFamily() || !Appearance::skinSpec().ff7Window) return QString();
-    const QList<QColor> c = Appearance::ff7WindowColors();
-    const QColor corners[4] = {c.value(0), c.value(1), c.value(2), c.value(3)};
-    return ThemePalettes::ff7WindowStyleSheet(corners);
+    return ThemePalettes::ff7WindowStyleSheet();
 }
 
 const ThemePalettes::SkinSpec &Appearance::skinSpec() {
@@ -1419,6 +1443,12 @@ void Appearance::applyStyle() {
             }
         }
         app->setStyleSheet(buttonStyleSheet);
+    }
+
+    static Ff7WindowPainter *s_ff7Painter = nullptr;
+    if (!s_ff7Painter) {
+        s_ff7Painter = new Ff7WindowPainter(app);
+        app->installEventFilter(s_ff7Painter);
     }
 
     // Keep hard-coded widget stylesheets in step with the active skin.

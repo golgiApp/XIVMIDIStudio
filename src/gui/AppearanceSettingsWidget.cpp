@@ -1,4 +1,5 @@
 #include "AppearanceSettingsWidget.h"
+#include "Ff7WindowColorDialog.h"
 
 #define ROW_HEIGHT 40
 
@@ -128,68 +129,23 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
     int skinIndex = _themeCombo->findData(int(Appearance::applicationTheme()));
     _themeCombo->setCurrentIndex(skinIndex >= 0 ? skinIndex : 0);
     connect(_themeCombo, SIGNAL(currentIndexChanged(int)), this, SLOT(themeChanged(int)));
-    // FF Classic: FF7-style window colours, one per corner, shown beside the skin list.
+    // FF Classic: a "Window Colours" button beside the skin list opens FF7-style
+    // corner colour settings. It only shows while FF Classic is selected.
     QWidget *skinRow = new QWidget(this);
     QHBoxLayout *skinRowLayout = new QHBoxLayout(skinRow);
     skinRowLayout->setContentsMargins(0, 0, 0, 0);
     skinRowLayout->setSpacing(4);
     skinRowLayout->addWidget(_themeCombo, 1);
-    QWidget *cornerBox = new QWidget(skinRow);
-    QHBoxLayout *cornerLayout = new QHBoxLayout(cornerBox);
-    cornerLayout->setContentsMargins(0, 0, 0, 0);
-    cornerLayout->setSpacing(2);
-    const QStringList cornerNames = {tr("Top-left window colour"), tr("Top-right window colour"),
-                                     tr("Bottom-left window colour"), tr("Bottom-right window colour")};
-    QList<QToolButton *> cornerButtons;
-    auto paintCorners = [cornerButtons = &cornerButtons]() {
-        const QList<QColor> colors = Appearance::ff7WindowColors();
-        for (int i = 0; i < cornerButtons->size() && i < colors.size(); ++i)
-            cornerButtons->at(i)->setStyleSheet(QStringLiteral(
-                "QToolButton { background:%1; border:1px solid #C8C8D4; border-radius:3px; }").arg(colors.at(i).name()));
-    };
-    for (int i = 0; i < 4; ++i) {
-        QToolButton *b = new QToolButton(cornerBox);
-        b->setFixedSize(20, 20);
-        b->setToolTip(cornerNames.at(i));
-        cornerButtons.append(b);
-        cornerLayout->addWidget(b);
-    }
-    QToolButton *resetCorners = new QToolButton(cornerBox);
-    resetCorners->setText(QStringLiteral("\u21BA"));
-    resetCorners->setToolTip(tr("Reset window colours"));
-    cornerLayout->addWidget(resetCorners);
-    skinRowLayout->addWidget(cornerBox);
-    for (int i = 0; i < 4; ++i) {
-        QToolButton *b = cornerButtons.at(i);
-        connect(b, &QToolButton::clicked, this, [this, i, b]() {
-            QList<QColor> colors = Appearance::ff7WindowColors();
-            const QColor c = QColorDialog::getColor(colors.value(i), this, b->toolTip());
-            if (!c.isValid()) return;
-            colors[i] = c;
-            Appearance::setFf7WindowColors(colors);
-            Appearance::save();
-            Appearance::applyStyle();
-            Appearance::forceColorRefresh();
-            b->setStyleSheet(QStringLiteral(
-                "QToolButton { background:%1; border:1px solid #C8C8D4; border-radius:3px; }").arg(c.name()));
-            emit appearanceChanged();
-        });
-    }
-    connect(resetCorners, &QToolButton::clicked, this, [this, cornerButtons]() {
-        Appearance::setFf7WindowColors(Appearance::defaultFf7WindowColors());
-        Appearance::save();
-        Appearance::applyStyle();
-        Appearance::forceColorRefresh();
-        const QList<QColor> colors = Appearance::ff7WindowColors();
-        for (int i = 0; i < 4; ++i)
-            cornerButtons.at(i)->setStyleSheet(QStringLiteral(
-                "QToolButton { background:%1; border:1px solid #C8C8D4; border-radius:3px; }").arg(colors.at(i).name()));
-        emit appearanceChanged();
+    QPushButton *windowColors = new QPushButton(tr("Window Colours..."), skinRow);
+    windowColors->setToolTip(tr("Choose a colour for each corner of the window, as in Final Fantasy VII"));
+    skinRowLayout->addWidget(windowColors);
+    connect(windowColors, &QPushButton::clicked, this, [this]() {
+        Ff7WindowColorDialog dialog(this);
+        dialog.exec();
     });
-    paintCorners();
-    cornerBox->setVisible(Appearance::applicationTheme() == Appearance::ThemeFFClassic);
-    connect(_themeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), cornerBox, [this, cornerBox](int index) {
-        cornerBox->setVisible(_themeCombo->itemData(index).toInt() == int(Appearance::ThemeFFClassic));
+    windowColors->setVisible(Appearance::applicationTheme() == Appearance::ThemeFFClassic);
+    connect(_themeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), windowColors, [this, windowColors](int index) {
+        windowColors->setVisible(_themeCombo->itemData(index).toInt() == int(Appearance::ThemeFFClassic));
     });
     styleLayout->addWidget(skinRow, 0, 1);
 

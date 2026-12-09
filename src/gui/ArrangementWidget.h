@@ -1002,10 +1002,21 @@ protected:
                 // Logic Pro X: lighter graphite track headers, a flat dark workspace.
                 // Skins built on Logic use their own header and lane colours.
                 if (spec.ff7Window) {
-                    // FF Classic: every track header is an FF7 window in the chosen corner colours.
+                    // FF Classic: the headers show their part of the main window's
+                    // four-corner blend, so the colours flow smoothly across the app,
+                    // inside a thin silver FF7 frame.
+                    QWidget *win = window();
+                    const QPoint at = mapTo(win, QPoint(0, y));
                     p.drawImage(QRect(0, y, headerWidth, laneHeight),
-                                Appearance::ff7WindowImage(QSize(headerWidth, laneHeight), true));
-                    if (chosen) p.fillRect(QRect(3, y + 3, headerWidth - 6, laneHeight - 6), QColor(255, 255, 255, 34));
+                                Appearance::ff7WindowImage(win->size(), false),
+                                QRect(at, QSize(headerWidth, laneHeight)));
+                    if (chosen) p.fillRect(QRect(2, y + 2, headerWidth - 4, laneHeight - 4), QColor(255, 255, 255, 30));
+                    p.save();
+                    p.setRenderHint(QPainter::Antialiasing);
+                    p.setPen(QPen(QColor(214, 214, 224), 1.5));
+                    p.setBrush(Qt::NoBrush);
+                    p.drawRoundedRect(QRectF(1.5, y + 1.5, headerWidth - 3, laneHeight - 3), 4, 4);
+                    p.restore();
                 } else {
                     p.fillRect(0, y, headerWidth, laneHeight, chosen ? spec.headerSelected : spec.header);
                 }
@@ -4108,7 +4119,7 @@ private:
                           ispec.instrumentBorder.isValid() ? 1.6 : 1.0));
             p.setBrush(fill);
             p.drawRoundedRect(QRectF(r).adjusted(3, 3, -3, -3), 7, 7);
-            p.setPen(QPen(Appearance::skinLogic(QColor(236, 236, 238)), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.setPen(QPen(ispec.glyph.isValid() ? ispec.glyph : Appearance::skinLogic(QColor(236, 236, 238)), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             p.setBrush(Qt::NoBrush);
             p.translate(r.center());
             p.save();
@@ -4136,6 +4147,10 @@ private:
         p.setPen(QPen(Appearance::skinLogic(QColor(28, 28, 30)), 1));
         p.setBrush(g);
         p.drawRoundedRect(b, 3.5, 3.5);
+        // Letters (M, S) keep the text colour; drawn symbols use the skin's glyph colour.
+        const bool letter = control == TrackControl::Mute || control == TrackControl::Solo;
+        if (!letter && spec.glyph.isValid())
+            text = control == TrackControl::Visibility && !active ? spec.glyph.darker(160) : spec.glyph;
         p.setPen(QPen(text, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.setBrush(Qt::NoBrush);
         QFont f(QStringLiteral("Segoe UI"));
