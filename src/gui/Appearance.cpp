@@ -1159,7 +1159,7 @@ QColor Appearance::skin(const QColor &color) {
     QColor out;
     if (s < 0.30f || l > 0.85f || l < 0.08f || hueDeg < 0) {
         // Chrome grey (or near white/black): Logic's neutral graphite, a touch lighter.
-        out = QColor::fromHslF(240.0f / 360.0f, 0.03f, std::min(1.0f, l * 1.06f + 0.01f), a);
+        out = QColor::fromHslF(240.0f / 360.0f, 0.03f, (std::min)(1.0f, l * 1.06f + 0.01f), a);
     } else if (hueDeg >= 190.0f && hueDeg <= 232.0f) {
         // Blue accent: Logic blue hue, same saturation and lightness.
         out = QColor::fromHslF(214.0f / 360.0f, s, l, a);
