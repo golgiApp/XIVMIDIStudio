@@ -223,10 +223,13 @@ QString getLogicStyleSheet() {
             background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #2f6fc8,stop:1 #3D82DE); color:#FFFFFF; }
         QPushButton:default { border-color:#3D82DE; }
         QPushButton:disabled { color:#78787c; background-color:#3a3a3d; border-color:#2a2a2c; }
-        QComboBox, QAbstractSpinBox, QLineEdit {
+        QLineEdit {
             color:#E2E2E4; background-color:#1e1e20; border:1px solid #121213;
             border-radius:3px; padding:2px 6px; selection-background-color:#3D82DE; selection-color:#FFFFFF; }
-        QComboBox { background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #606063,stop:1 #4a4a4d); }
+        QAbstractSpinBox {
+            color:#E2E2E4; background-color:#1e1e20;
+            selection-background-color:#3D82DE; selection-color:#FFFFFF; }
+        QComboBox { color:#E2E2E4; selection-background-color:#3D82DE; selection-color:#FFFFFF; }
         QComboBox QAbstractItemView { background-color:#2a2a2c; color:#E2E2E4;
             selection-background-color:#3D82DE; selection-color:#FFFFFF; border:1px solid #121213; }
         QComboBox:disabled, QAbstractSpinBox:disabled, QLineEdit:disabled {
