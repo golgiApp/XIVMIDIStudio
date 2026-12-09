@@ -3276,7 +3276,7 @@ void MainWindow::filterChordVoices(int mode, MidiTrack *track) {
     const int tolerance = qMax(0, _settings->value("ffxiv/chord_voice_tolerance_ticks", 0).toInt());
     const std::set<std::uint64_t> toDelete = FfxivVoice::deletionIds(input, filterMode, tolerance);
     if (toDelete.empty()) {
-        statusBar()->showMessage(tr("No notes matched this chord voice filter (drums are protected)."), 5000);
+        statusBar()->showMessage(tr("No notes matched this chord voice filter."), 5000);
         return;
     }
 

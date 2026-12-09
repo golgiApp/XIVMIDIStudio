@@ -39,15 +39,15 @@ int main() {
         {8,3,2,60,100,"FR HORN"}, {9,3,2,67,100,"FR HORN"},
         {10,1,3,61,200,"CLEAN GTR"}, {11,1,3,70,202,"CLEAN GTR"}
     };
-    assert((deletionIds(notes, Mode::KeepHighest) == std::set<std::uint64_t>{1,2,3,8}));
-    assert((deletionIds(notes, Mode::KeepLowest) == std::set<std::uint64_t>{2,3,4,9}));
+    assert((deletionIds(notes, Mode::KeepHighest) == std::set<std::uint64_t>{1,2,3,6,8}));
+    assert((deletionIds(notes, Mode::KeepLowest) == std::set<std::uint64_t>{2,3,4,7,9}));
     assert((deletionIds(notes, Mode::KeepInner) == std::set<std::uint64_t>{1,4}));
-    assert((deletionIds(notes, Mode::RemoveHighest) == std::set<std::uint64_t>{4,9}));
-    assert((deletionIds(notes, Mode::RemoveLowest) == std::set<std::uint64_t>{1,8}));
+    assert((deletionIds(notes, Mode::RemoveHighest) == std::set<std::uint64_t>{4,7,9}));
+    assert((deletionIds(notes, Mode::RemoveLowest) == std::set<std::uint64_t>{1,6,8}));
     assert((deletionIds(notes, Mode::RemoveInner) == std::set<std::uint64_t>{2,3}));
     auto t = deletionIds(notes, Mode::KeepHighest, 4);
     assert(t.count(10) && !t.count(11));
     auto d = deletionIds(notes, Mode::KeepHighest, 0);
-    assert(!d.count(6) && !d.count(7));
-    std::cout << "PASS: highest, lowest, inner; channel/track separation; drum bypass; onset tolerance\n";
+    assert(d.count(6) && !d.count(7)); // drums filtered like any other track
+    std::cout << "PASS: highest, lowest, inner; channel/track separation; drums filtered like other tracks; onset tolerance\n";
 }

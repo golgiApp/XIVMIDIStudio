@@ -4,7 +4,6 @@
 // caller supplies all its notes. IDs must uniquely identify notes for deletion.
 // This file deliberately has no Qt dependencies.
 #include <algorithm>
-#include <cctype>
 #include <cstdint>
 #include <map>
 #include <set>
@@ -25,18 +24,8 @@ struct Note {
     std::int64_t endTick = 0;
 };
 
-inline bool isDrum(const Note& n) {
-    if (n.channel == 9) return true;
-    std::string s = n.trackName;
-    std::transform(s.begin(), s.end(), s.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
-    return s.find("DRUM") != std::string::npos ||
-           s.find("PERCUSS") != std::string::npos ||
-           s.find("DRUMKIT") != std::string::npos;
-}
-
 // Returns IDs of notes to delete; nothing is modified until the application commits
-// the deletion as a single Undo action. Drum notes are never deleted.
+// the deletion as a single Undo action. Drums are treated like any other track.
 // All notes in one chord start within toleranceTicks of the first onset in that
 // group, and must belong to the same track AND channel.
 inline std::set<std::uint64_t> deletionIds(const std::vector<Note>& notes,
@@ -46,7 +35,7 @@ inline std::set<std::uint64_t> deletionIds(const std::vector<Note>& notes,
     if (toleranceTicks < 0) toleranceTicks = 0;
     std::map<std::pair<int,int>, std::vector<const Note*>> buckets;
     for (const auto& n : notes) {
-        if (!isDrum(n)) buckets[{n.track, n.channel}].push_back(&n);
+        buckets[{n.track, n.channel}].push_back(&n);
     }
     std::set<std::uint64_t> result;
     for (auto& [key, group] : buckets) {
