@@ -2246,12 +2246,15 @@ void MatrixWidget::showNoteMenu(const QPoint &position) {
     add(*transpose, tr("Transpose…"), QStringLiteral("transpose"));
     add(*transpose, tr("Octave Up"), QStringLiteral("transpose_up"));
     add(*transpose, tr("Octave Down"), QStringLiteral("transpose_down"));
+    menu.addSeparator();
     add(menu, tr("Remove Overlaps (8 Ticks)"), QStringLiteral("xiv_note_overlaps"));
     add(menu, tr("Force Legato"), QStringLiteral("xiv_note_legato"));
+    menu.addSeparator();
     auto *filter = menu.addMenu(tr("Chord Voice Filter (FFXIV)"));
     add(*filter, tr("Keep Highest Note"), QStringLiteral("ffxiv_keep_highest"));
     add(*filter, tr("Keep Inner Notes"), QStringLiteral("ffxiv_keep_inner"));
     add(*filter, tr("Keep Lowest Note"), QStringLiteral("ffxiv_keep_lowest"));
+    filter->addSeparator();
     add(*filter, tr("Remove Highest Note Only"), QStringLiteral("ffxiv_remove_highest"));
     add(*filter, tr("Remove Inner Notes Only"), QStringLiteral("ffxiv_remove_inner"));
     add(*filter, tr("Remove Lowest Note Only"), QStringLiteral("ffxiv_remove_lowest"));
@@ -2739,6 +2742,12 @@ void MatrixWidget::mouseMoveEvent(QMouseEvent *event) {
             static const char *names[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
             hint = tr("%1%2 · MIDI %3").arg(QString::fromLatin1(names[note.pitch % 12])).arg(note.pitch / 12 - 1).arg(note.pitch);
             if (note.pitch < 48 || note.pitch > 84) hint += tr(" · Outside C3–C6");
+            if (file && note.trackIndex >= 0 && note.trackIndex < file->tracks()->size()) {
+                const QString trackName = file->tracks()->at(note.trackIndex)->name();
+                hint += tr(" · Track %1").arg(note.trackIndex + 1);
+                if (!trackName.isEmpty()) hint += tr(" (%1)").arg(trackName);
+                hint += tr(" · Ch %1").arg(note.channel + 1);
+            }
             break;
         }
         setToolTip(hint);

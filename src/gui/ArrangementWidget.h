@@ -1336,10 +1336,6 @@ protected:
                 auto *paste = menu.addAction(withShortcut(tr("Paste Region at Playhead"), QStringLiteral("paste")));
                 paste->setEnabled(!xiv::systemRegionClipboard(_file->ticksPerQuarter()).empty() && canEditQuantize());
                 menu.addSeparator();
-                QAction *join = menu.addAction(withShortcut(
-                    tr("Join Selected Regions Here"), QStringLiteral("xiv_join_regions")));
-                join->setEnabled(_selectedRegionIds.size() > 1 && canEditQuantize());
-                menu.addSeparator();
                 QAction *splitHere = menu.addAction(tr("Split Here"));
                 splitHere->setEnabled(canSplitAt(*region, tick));
                 const int cursorTick = MidiPlayer::isPlaying() ? _file->tick(MidiPlayer::timeMs()) : _file->cursorTick();
@@ -1350,13 +1346,11 @@ protected:
                         const auto *target = _regions.find(selected);
                         return target && canSplitAt(*target, cursorTick);
                     }));
+                QAction *join = menu.addAction(withShortcut(
+                    tr("Join Selected Regions Here"), QStringLiteral("xiv_join_regions")));
+                join->setEnabled(_selectedRegionIds.size() > 1 && canEditQuantize());
                 menu.addSeparator();
-                auto *rename = menu.addMenu(tr("Rename"));
-                rename->setEnabled(canEditQuantize());
-                connect(rename->addAction(tr("Rename Region…")), &QAction::triggered,
-                        this, [this, id]() { renameRegions(id, false); });
-                connect(rename->addAction(tr("Use Track Name")), &QAction::triggered,
-                        this, [this, id]() { renameRegions(id, true); });
+                addRegionNoteActions(menu, id);
                 menu.addSeparator();
                 connect(menu.addAction(tr("Select All Notes")), &QAction::triggered, this,
                     [this]() { if (selectRegionNotesRequested) selectRegionNotesRequested(true); });
@@ -1371,7 +1365,12 @@ protected:
                     connect(sound->addAction(tr("Reset to Track Sound")), &QAction::triggered, this,
                         [this]() { setRegionProgram(-1); });
                 }
-                addRegionNoteActions(menu, id);
+                auto *rename = menu.addMenu(tr("Rename"));
+                rename->setEnabled(canEditQuantize());
+                connect(rename->addAction(tr("Rename Region…")), &QAction::triggered,
+                        this, [this, id]() { renameRegions(id, false); });
+                connect(rename->addAction(tr("Use Track Name")), &QAction::triggered,
+                        this, [this, id]() { renameRegions(id, true); });
                 menu.addSeparator();
                 QAction *deleteRegionAction = menu.addAction(withShortcut(
                     tr("Delete Selected Regions"), QStringLiteral("xiv_arrangement_delete")));
@@ -3160,19 +3159,20 @@ private:
             action->setEnabled(editable);
             connect(action, &QAction::triggered, this, handler);
         };
+        // Timing, then pitch, then note cleanup, then voices/splitting.
         add(menu, tr("Quantize Region..."), [this]() {
             if (regionQuantizeRequested) regionQuantizeRequested();
         });
-        add(menu, tr("Transpose Region..."), [this, id]() { transposeRegion(id); });
+        menu.addSeparator();
         add(menu, withShortcut(tr("Transpose Region Up an Octave"), QStringLiteral("transpose_up")),
             [this, id]() { transposeRegion(id, 12); });
         add(menu, withShortcut(tr("Transpose Region Down an Octave"), QStringLiteral("transpose_down")),
             [this, id]() { transposeRegion(id, -12); });
-        add(menu, tr("Explode Region Chords to Tracks"), [this, id]() {
-            distributeRegionNotes(id, false);
-        });
+        add(menu, tr("Transpose Region..."), [this, id]() { transposeRegion(id); });
+        menu.addSeparator();
         add(menu, tr("Remove Overlaps (8 Ticks)"), [this]() { adjustRegionEnds(true); });
         add(menu, tr("Force Legato"), [this]() { adjustRegionEnds(false); });
+        menu.addSeparator();
         QMenu *filter = menu.addMenu(tr("Chord Voice Filter (FFXIV)"));
         filter->setEnabled(editable);
         add(*filter, tr("Keep Highest Voice"), [this, id]() {
@@ -3180,9 +3180,13 @@ private:
         });
         add(*filter, tr("Keep Inner Voices"), [this, id]() { filterRegionChords(id, FfxivVoice::Mode::KeepInner); });
         add(*filter, tr("Keep Lowest Voice"), [this, id]() { filterRegionChords(id, FfxivVoice::Mode::KeepLowest); });
+        filter->addSeparator();
         add(*filter, tr("Remove Highest Note Only"), [this, id]() { filterRegionChords(id, FfxivVoice::Mode::RemoveHighest); });
         add(*filter, tr("Remove Inner Notes Only"), [this, id]() { filterRegionChords(id, FfxivVoice::Mode::RemoveInner); });
         add(*filter, tr("Remove Lowest Note Only"), [this, id]() { filterRegionChords(id, FfxivVoice::Mode::RemoveLowest); });
+        add(menu, tr("Explode Region Chords to Tracks"), [this, id]() {
+            distributeRegionNotes(id, false);
+        });
         add(menu, tr("Split Region Channels to Tracks"), [this, id]() {
             distributeRegionNotes(id, true);
         });
@@ -3801,7 +3805,23 @@ private:
     }
     const xiv::MidiRegion *hitRegion(int row, int x) const {
         if (!_file || row < 0 || row >= _file->tracks()->size()) return nullptr;
-        if (const auto *r = _regions.at(row, timelineTickAt(x))) return r;
+        // Overlapping regions on one track: the topmost-by-insertion region used
+        // to win, so a small region under a large one was hard to grab and the
+        // winner changed after unrelated edits. Prefer a selected region, then
+        // the shortest, so the smaller region stays reachable.
+        {
+            const int tick = timelineTickAt(x);
+            const xiv::MidiRegion *best = nullptr;
+            for (const auto &candidate : _regions.regions()) {
+                if (candidate.trackIndex != row || !candidate.contains(tick)) continue;
+                const bool selected = _selectedRegionIds.count(candidate.id) > 0;
+                const bool bestSelected = best && _selectedRegionIds.count(best->id) > 0;
+                if (!best || (selected && !bestSelected) ||
+                    (selected == bestSelected && candidate.endTick() - candidate.startTick < best->endTick() - best->startTick))
+                    best = &candidate;
+            }
+            if (best) return best;
+        }
         // A one-pixel rounding discrepancy at a border must not make an edge
         // handle impossible to grab, especially at a low zoom setting.
         const auto &regions = _regions.regions();

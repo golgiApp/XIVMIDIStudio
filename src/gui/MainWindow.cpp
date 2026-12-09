@@ -1198,9 +1198,6 @@ MainWindow::MainWindow(QString initFile)
         if (file) for (auto *track : *file->tracks()) {
             hidden |= track->hidden(); muted |= track->muted();
         }
-        if (file) for(int i=0;i<16;++i) {
-            hidden |= !ChannelVisibilityManager::instance().isChannelVisible(i); muted |= file->channel(i)->mute();
-        }
         const bool enabled = file && file->numTracks();
         if (visibilityAll->property("xivStateInitialized").toBool() &&
             visibilityAll->property("xivHiddenState").toBool() == hidden &&
@@ -5693,10 +5690,10 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
     fileMB->addAction(saveAsAction);
     _actionMap["save_as"] = saveAsAction;
 
-    auto *exportNaming=fileMB->addAction(tr("Export Naming…"));
+    auto *exportNaming=fileMB->addAction(tr("Project Information…"));
     connect(exportNaming,&QAction::triggered,this,[this]() {
         if(!file) return;
-        QDialog dialog(this); dialog.setWindowTitle(tr("Export Naming"));
+        QDialog dialog(this); dialog.setWindowTitle(tr("Project Information"));
         QFormLayout form(&dialog);
         const auto metadata=file->exportMetadata();
         QLineEdit title(metadata.value("title").toString(QFileInfo(file->path()).completeBaseName()),&dialog);
@@ -5720,6 +5717,7 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
         if(dialog.exec()!=QDialog::Accepted) return;
         file->setExportMetadata(QJsonObject{{"title",title.text()},{"artist",artist.text()},{"players",players.value()}});
         _settings->setValue("export/editor",editor.text()); _settings->setValue("export/name_pattern",pattern.text());
+        _settings->sync(); // initials and format apply to every project, so persist now
         file->setSaved(false); markEdited();
     });
 
@@ -6747,15 +6745,25 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
     if (rightSplitter) rightSplitter->hide();
     viewMB->addSeparator();
 
-    auto *toggleVisibility = viewMB->addAction(tr("Show/Hide All Tracks and Channels"));
+    auto *toggleVisibility = viewMB->addAction(tr("Hide All Tracks"));
     connect(toggleVisibility, &QAction::triggered, this, [this]() {
         if (!file) return;
+        // Track buttons are the only visibility control the user sees, so this
+        // toggle acts on tracks alone. Stale channel-level hiding is released
+        // first; otherwise it would keep tracks hidden after the user shows them.
+        bool staleChannels=false;
+        for (int i=0;i<16;++i) staleChannels |= !ChannelVisibilityManager::instance().isChannelVisible(i);
+        if (staleChannels) allChannelsVisible();
         bool hidden=false;
         for (auto *track:*file->tracks()) hidden |= track->hidden();
-        for (int i=0;i<16;++i) hidden |= !ChannelVisibilityManager::instance().isChannelVisible(i);
-        if(hidden) { allTracksVisible(); allChannelsVisible(); }
-        else { allTracksInvisible(); allChannelsInvisible(); }
+        if(hidden) allTracksVisible();
+        else allTracksInvisible();
         updateAll();
+    });
+    connect(viewMB, &QMenu::aboutToShow, this, [this, toggleVisibility]() {
+        bool hidden=false;
+        if (file) for (auto *track:*file->tracks()) hidden |= track->hidden();
+        toggleVisibility->setText(hidden ? tr("Show All Tracks") : tr("Hide All Tracks"));
     });
     _actionMap["xiv_toggle_all_visible"] = toggleVisibility;
 
@@ -7081,15 +7089,24 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
 
     playbackMB->addSeparator();
 
-    auto *toggleAudible = playbackMB->addAction(tr("Mute/Unmute All Tracks and Channels"));
+    auto *toggleAudible = playbackMB->addAction(tr("Mute All Tracks"));
     connect(toggleAudible, &QAction::triggered, this, [this]() {
         if (!file) return;
+        // Acts on tracks alone (see the visibility toggle); stale channel mutes
+        // are released so individually unmuted tracks are really audible.
+        bool staleChannels=false;
+        for (int i=0;i<16;++i) staleChannels |= file->channel(i)->mute();
+        if (staleChannels) unmuteAllChannels();
         bool muted=false;
         for (auto *track:*file->tracks()) muted |= track->muted();
-        for(int i=0;i<16;++i) muted |= file->channel(i)->mute();
-        if(muted) { unmuteAllTracks(); unmuteAllChannels(); }
-        else { muteAllTracks(); muteAllChannels(); }
+        if(muted) unmuteAllTracks();
+        else muteAllTracks();
         updateAll();
+    });
+    connect(playbackMB, &QMenu::aboutToShow, this, [this, toggleAudible]() {
+        bool muted=false;
+        if (file) for (auto *track:*file->tracks()) muted |= track->muted();
+        toggleAudible->setText(muted ? tr("Unmute All Tracks") : tr("Mute All Tracks"));
     });
     _actionMap["xiv_toggle_all_audible"] = toggleAudible;
 
