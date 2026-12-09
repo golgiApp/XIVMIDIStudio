@@ -419,7 +419,9 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
             const int keyGutterWidth = _showGMDrumLabels ? 72 : (lineNameWidth - 10);
             pixpainter->fillRect(0, timeHeight, keyGutterWidth,
                                  pianoKeys * lineHeight(),
-                                 _cachedShouldUseDarkMode ? Appearance::skin(QColor(248, 249, 252)) : _cachedPianoWhiteKeyColor);
+                                 Appearance::isLogicFamily() && Appearance::skinSpec().keyWhite.isValid()
+                                     ? Appearance::skinSpec().keyWhite
+                                     : _cachedShouldUseDarkMode ? Appearance::skin(QColor(248, 249, 252)) : _cachedPianoWhiteKeyColor);
         }
 
         // draw background of lines, pianokeys and linenames. when i increase ,the tune decrease.
@@ -919,27 +921,44 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
             }
             const bool outOfRange = n.pitch < 48 || n.pitch > 84;
             if (outOfRange) accent = Appearance::skin(QColor("#858990"));
-            if (Appearance::applicationTheme() == Appearance::ThemeLogic) {
+            if (Appearance::isLogicFamily()) {
                 // Logic Pro X notes: square-ended, vivid track colour, a lighter
                 // top edge, a dark outline, and a white outline when selected.
+                // Skins built on Logic set their own colour range and outlines.
+                const auto &spec = Appearance::skinSpec();
                 if (!outOfRange) {
                     int nh = 0, ns = 0, nl = 0, na = 255;
                     accent.getHsl(&nh, &ns, &nl, &na);
-                    if (nh >= 0) accent.setHsl(nh, std::clamp(ns, 150, 225), std::clamp(nl, 100, 132));
+                    if (nh >= 0) accent.setHsl(nh, std::clamp(ns, spec.noteSatMin, spec.noteSatMax),
+                                               std::clamp(nl, spec.noteLightMin, spec.noteLightMax));
                 }
                 // Whole-pixel rectangles without antialiasing keep the left and
                 // right edges perfectly straight and the corners square.
                 const QRect noteRect(x, y + 1, std::max(1, ex - x), std::max(2, h));
                 painter->save();
                 painter->setRenderHint(QPainter::Antialiasing, false);
-                painter->fillRect(noteRect, selected ? accent.lighter(115) : accent);
-                if (h >= 6 && noteRect.width() > 5)
+                QColor fill = selected ? accent.lighter(115) : accent;
+                if (selected && spec.noteSelectedFill.isValid()) fill = spec.noteSelectedFill;
+                painter->fillRect(noteRect, fill);
+                if (spec.noteTopHighlight && h >= 6 && noteRect.width() > 5)
                     painter->fillRect(QRect(noteRect.left() + 1, noteRect.top() + 1, noteRect.width() - 2, 1),
                                       accent.lighter(145));
-                painter->setPen(selected ? QColor(Qt::white) : accent.darker(185));
+                if (spec.noteLabels && h >= 9 && noteRect.width() >= 22) {
+                    // Note name inside the note, as in Ableton's MIDI editor.
+                    static const char *names[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+                    QFont labelFont = painter->font();
+                    labelFont.setPixelSize(std::clamp(h - 3, 8, 11));
+                    labelFont.setBold(false);
+                    painter->setFont(labelFont);
+                    painter->setPen(selected && spec.noteSelectedFill.isValid() ? QColor(Qt::white) : spec.noteLabelColor);
+                    painter->drawText(noteRect.adjusted(3, 0, -2, 0), Qt::AlignLeft | Qt::AlignVCenter,
+                                      QStringLiteral("%1%2").arg(QLatin1String(names[n.pitch % 12])).arg(n.pitch / 12 - 1));
+                }
+                const QColor outline = spec.noteOutlineDarker > 0 ? accent.darker(spec.noteOutlineDarker) : spec.noteOutline;
+                painter->setPen(selected ? spec.noteSelectedOutline : outline);
                 painter->setBrush(Qt::NoBrush);
                 painter->drawRect(noteRect.adjusted(0, 0, -1, -1));
-                if (selected) painter->drawRect(noteRect.adjusted(1, 1, -2, -2));
+                if (selected && !spec.noteSelectedFill.isValid()) painter->drawRect(noteRect.adjusted(1, 1, -2, -2));
                 painter->restore();
                 continue;
             }
@@ -1280,14 +1299,27 @@ void MatrixWidget::paintPianoKey(QPainter *painter, int number, int x, int y,
         // dark UI themes. Do not change Appearance::pianoWhiteKeyColor(), as
         // that is also used by the Piano Roll's timeline/ruler background.
         // This palette applies ONLY to the drawn keyboard keys.
-        const QColor whiteKey = (number < 48 || number > 84) ? Appearance::skin(QColor(135, 140, 148)) : _cachedShouldUseDarkMode ? Appearance::skin(QColor(248, 249, 252)) : _cachedPianoWhiteKeyColor;
-        const QColor blackKey = (number < 48 || number > 84) ? Appearance::skin(QColor(76, 81, 89)) : _cachedShouldUseDarkMode ? Appearance::skin(QColor(22, 25, 31)) : _cachedPianoBlackKeyColor;
-        const QColor whiteHover = _cachedShouldUseDarkMode ? Appearance::skin(QColor(224, 236, 250)) : _cachedPianoWhiteKeyHoverColor;
-        const QColor blackHover = _cachedShouldUseDarkMode ? Appearance::skin(QColor(55, 65, 83)) : _cachedPianoBlackKeyHoverColor;
-        const QColor whiteSelected = _cachedShouldUseDarkMode ? Appearance::skin(QColor(190, 215, 243)) : _cachedPianoWhiteKeySelectedColor;
-        const QColor blackSelected = _cachedShouldUseDarkMode ? Appearance::skin(QColor(70, 100, 143)) : _cachedPianoBlackKeySelectedColor;
-        const QColor whiteActive = _cachedShouldUseDarkMode ? Appearance::skin(QColor(116, 195, 246)) : _cachedPianoWhiteKeyActiveColor;
-        const QColor blackActive = _cachedShouldUseDarkMode ? Appearance::skin(QColor(42, 136, 203)) : _cachedPianoBlackKeyActiveColor;
+        QColor whiteKey = (number < 48 || number > 84) ? Appearance::skin(QColor(135, 140, 148)) : _cachedShouldUseDarkMode ? Appearance::skin(QColor(248, 249, 252)) : _cachedPianoWhiteKeyColor;
+        QColor blackKey = (number < 48 || number > 84) ? Appearance::skin(QColor(76, 81, 89)) : _cachedShouldUseDarkMode ? Appearance::skin(QColor(22, 25, 31)) : _cachedPianoBlackKeyColor;
+        QColor whiteHover = _cachedShouldUseDarkMode ? Appearance::skin(QColor(224, 236, 250)) : _cachedPianoWhiteKeyHoverColor;
+        QColor blackHover = _cachedShouldUseDarkMode ? Appearance::skin(QColor(55, 65, 83)) : _cachedPianoBlackKeyHoverColor;
+        QColor whiteSelected = _cachedShouldUseDarkMode ? Appearance::skin(QColor(190, 215, 243)) : _cachedPianoWhiteKeySelectedColor;
+        QColor blackSelected = _cachedShouldUseDarkMode ? Appearance::skin(QColor(70, 100, 143)) : _cachedPianoBlackKeySelectedColor;
+        QColor whiteActive = _cachedShouldUseDarkMode ? Appearance::skin(QColor(116, 195, 246)) : _cachedPianoWhiteKeyActiveColor;
+        QColor blackActive = _cachedShouldUseDarkMode ? Appearance::skin(QColor(42, 136, 203)) : _cachedPianoBlackKeyActiveColor;
+        if (Appearance::isLogicFamily()) {
+            // Skins built on Logic choose their own keyboard colours.
+            const auto &spec = Appearance::skinSpec();
+            const bool inRange = number >= 48 && number <= 84;
+            if (spec.keyWhite.isValid()) whiteKey = inRange ? spec.keyWhite : spec.keyWhite.darker(135);
+            if (spec.keyBlack.isValid()) blackKey = inRange ? spec.keyBlack : spec.keyBlack.lighter(160);
+            if (spec.keyWhiteHover.isValid()) whiteHover = spec.keyWhiteHover;
+            if (spec.keyBlackHover.isValid()) blackHover = spec.keyBlackHover;
+            if (spec.keyWhiteSelected.isValid()) whiteSelected = spec.keyWhiteSelected;
+            if (spec.keyBlackSelected.isValid()) blackSelected = spec.keyBlackSelected;
+            if (spec.keyWhiteActive.isValid()) whiteActive = spec.keyWhiteActive;
+            if (spec.keyBlackActive.isValid()) blackActive = spec.keyBlackActive;
+        }
 
         QPolygon keyPolygon;
 

@@ -88,5 +88,10 @@
         <file>run_environment/graphics/appicons/shadowbringers.png</file>
         <file>run_environment/graphics/appicons/dawntrail.png</file>
         <file>CONTRIBUTORS</file>
+        <file>run_environment/fonts/pixelifysans/PixelifySans.ttf</file>
+        <file>run_environment/fonts/rajdhani/Rajdhani-Medium.ttf</file>
+        <file>run_environment/fonts/rajdhani/Rajdhani-SemiBold.ttf</file>
+        <file>run_environment/fonts/oswald/Oswald.ttf</file>
+        <file>run_environment/fonts/firasans/FiraSans-Regular.ttf</file>
     </qresource>
 </RCC>

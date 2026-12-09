@@ -996,12 +996,21 @@ protected:
             if (event && y > event->rect().bottom()) break;
             const bool chosen = t == _selected;
             const QColor c = t->color() ? *t->color() : Appearance::skin(QColor("#7EA4D4"));
-            const bool logic = Appearance::applicationTheme() == Appearance::ThemeLogic;
+            const bool logic = Appearance::isLogicFamily();
+            const auto &spec = Appearance::skinSpec();
             if (logic) {
                 // Logic Pro X: lighter graphite track headers, a flat dark workspace.
-                p.fillRect(0, y, headerWidth, laneHeight, chosen ? QColor(84, 84, 90) : QColor(58, 58, 61));
+                // Skins built on Logic use their own header and lane colours.
+                if (spec.ff7Window) {
+                    // FF Classic: every track header is an FF7 window in the chosen corner colours.
+                    p.drawImage(QRect(0, y, headerWidth, laneHeight),
+                                Appearance::ff7WindowImage(QSize(headerWidth, laneHeight), true));
+                    if (chosen) p.fillRect(QRect(3, y + 3, headerWidth - 6, laneHeight - 6), QColor(255, 255, 255, 34));
+                } else {
+                    p.fillRect(0, y, headerWidth, laneHeight, chosen ? spec.headerSelected : spec.header);
+                }
                 p.fillRect(headerWidth, y, width() - headerWidth, laneHeight,
-                           chosen ? QColor(46, 46, 49) : QColor(38, 38, 40));
+                           chosen ? spec.laneSelected : spec.lane);
             } else {
             p.fillRect(0, y, width(), laneHeight, chosen ? Appearance::skin(QColor("#363D48")) :
                        (i % 2 ? Appearance::skin(QColor("#252930")) : Appearance::skin(QColor("#292D34"))));
@@ -1025,21 +1034,22 @@ protected:
             if (logic) {
                 // Track-coloured number column, as in Logic's track list.
                 p.fillRect(0, y, 6, laneHeight - 1, c);
-                p.setPen(QColor(24, 24, 26));
+                p.setPen(spec.headerDivider);
                 p.drawLine(headerWidth - 1, y, headerWidth - 1, y + laneHeight - 1);
             } else {
                 p.fillRect(0, y + 2, 4, laneHeight - 4, c);
             }
             const QString name = t->name().trimmed().isEmpty() ?
                                  QStringLiteral("Track %1").arg(i + 1) : t->name();
-            p.setFont(QFont(QStringLiteral("Segoe UI"), 11, QFont::DemiBold));
-            p.setPen(Appearance::skin(QColor("#F4F7FD")));
+            p.setFont(QFont(logic && !spec.headingFamily.isEmpty() ? spec.headingFamily : QStringLiteral("Segoe UI"),
+                            11, QFont::DemiBold));
+            p.setPen(logic && spec.headerName.isValid() ? spec.headerName : Appearance::skin(QColor("#F4F7FD")));
             QFontMetrics fm(p.font());
             const int textLeft = instrumentRect(y).right() + 10;
             p.drawText(textLeft, y + 24,
                        fm.elidedText(name, Qt::ElideRight, headerWidth - textLeft - 12));
-            p.setFont(QFont(QStringLiteral("Segoe UI"), 9));
-            p.setPen(Appearance::skin(QColor("#ACBACD")));
+            p.setFont(QFont(logic && !spec.fontFamily.isEmpty() ? spec.fontFamily : QStringLiteral("Segoe UI"), 9));
+            p.setPen(logic && spec.headerDetail.isValid() ? spec.headerDetail : Appearance::skin(QColor("#ACBACD")));
             // ASCII delimiters avoid mojibake on MSVC installations with a
             // legacy source character set (previously rendered as 'A' + junk).
             const int channel = t->assignedChannel();
@@ -1083,15 +1093,20 @@ protected:
                 if (logic) {
                     // Logic Pro X regions: solid track-coloured body with a lighter
                     // name bar; selection brightens the body and draws a white frame.
+                    // Skins built on Logic set their own colour range, opacity and bar.
                     int rh = 0, rs = 0, rl = 0, ra = 255;
                     accent.getHsl(&rh, &rs, &rl, &ra);
-                    if (rh >= 0) accent.setHsl(rh, std::clamp(rs, 150, 225), std::clamp(rl, 100, 132));
+                    if (rh >= 0) accent.setHsl(rh, std::clamp(rs, spec.regionSatMin, spec.regionSatMax),
+                                               std::clamp(rl, spec.regionLightMin, spec.regionLightMax));
                     regionFill = selectedRegion ? accent.lighter(118) : accent;
+                    if (spec.regionBodyLighter != 100) regionFill = regionFill.lighter(spec.regionBodyLighter);
                     // Slightly see-through so the lane grid shows through the region.
-                    regionFill.setAlpha(selectedRegion ? 165 : 135);
+                    regionFill.setAlpha(selectedRegion ? spec.regionAlphaSelected : spec.regionAlpha);
                 }
+                const QColor logicOutline = spec.regionOutlineDarker > 0 ? accent.darker(spec.regionOutlineDarker)
+                                                                         : spec.regionOutline;
                 p.setBrush(regionFill);
-                p.setPen(QPen(logic ? (selectedRegion ? QColor(Qt::white) : accent.darker(170))
+                p.setPen(QPen(logic ? (selectedRegion ? spec.regionSelectedFrame : logicOutline)
                                     : (selectedRegion ? Appearance::skin(QColor("#FFD18B")) : accent),
                               selectedRegion ? 2 : 1));
                 const QRect outline = regionRect.adjusted(0, 0, -1, -1);
@@ -1102,9 +1117,14 @@ protected:
                     p.restore();
                 } else {
                     p.fillRect(regionRect, regionFill);
-                    if (logic) {
+                    if (logic && spec.nameBar != ThemePalettes::RegionNameBar::None) {
                         QColor nameBar = regionFill.lighter(118);
                         nameBar.setAlpha(215);
+                        if (spec.nameBar == ThemePalettes::RegionNameBar::Darker) {
+                            nameBar = selectedRegion ? accent : accent.darker(118);
+                        } else if (spec.nameBar == ThemePalettes::RegionNameBar::Solid) {
+                            nameBar = selectedRegion ? accent.lighter(110) : accent;
+                        }
                         p.fillRect(QRect(regionRect.left(), regionRect.top(), regionRect.width(),
                                          std::min(16, regionRect.height())), nameBar);
                     }
@@ -1112,8 +1132,9 @@ protected:
                     p.drawRect(outline);
                 }
                 // A small title identifies each selectable region.
-                p.setFont(QFont(QStringLiteral("Segoe UI"), 8, QFont::DemiBold));
-                p.setPen(logic ? QColor(255, 255, 255)
+                p.setFont(QFont(logic && !spec.headingFamily.isEmpty() ? spec.headingFamily : QStringLiteral("Segoe UI"),
+                                8, QFont::DemiBold));
+                p.setPen(logic ? spec.regionText
                                : (selectedRegion ? Appearance::skin(QColor("#FFE0AC")) : Appearance::skin(QColor("#AFBBCB"))));
                 // Dedicated upper-right looping handle, distinct from
                 // draggable left/right trim edges.
@@ -1192,8 +1213,12 @@ protected:
                 p.setPen(Qt::NoPen);
                 // Logic draws region notes as light marks on the vivid region body.
                 // Notes stay fully opaque on top of the translucent region.
-                const QColor noteMark = Appearance::applicationTheme() == Appearance::ThemeLogic
-                                            ? QColor(255, 255, 255) : previewAccent.lighter(145);
+                const auto &noteSpec = Appearance::skinSpec();
+                QColor noteMark = previewAccent.lighter(145);
+                if (Appearance::isLogicFamily()) {
+                    noteMark = noteSpec.regionNote.isValid() ? noteSpec.regionNote
+                                                             : previewAccent.lighter(noteSpec.regionNoteLighter);
+                }
                 p.setBrush(noteMark);
                 for (const auto &note : renderedNotes) {
                     if (note.endTick < clipStartTick || note.startTick > clipEndTick) continue;
@@ -4015,7 +4040,7 @@ private:
     QRect actionsRect(int y) const { return QRect(headerWidth - 47, y + 52, 35, 24); }
     static void drawButton(QPainter &p, const QRect &r, TrackControl control,
                            bool active, const QColor &accent, int program = -1) {
-        if (Appearance::applicationTheme() == Appearance::ThemeLogic) {
+        if (Appearance::isLogicFamily()) {
             drawLogicButton(p, r, control, active, program);
             return;
         }
@@ -4077,30 +4102,38 @@ private:
         p.save();
         p.setRenderHint(QPainter::Antialiasing);
         if (control == TrackControl::Instrument) {
-            p.setPen(QPen(QColor(30, 30, 32), 1));
-            p.setBrush(QColor(72, 72, 76));
+            const auto &ispec = Appearance::skinSpec();
+            const QColor fill = ispec.instrumentFill.isValid() ? ispec.instrumentFill : Appearance::skinLogic(QColor(72, 72, 76));
+            p.setPen(QPen(ispec.instrumentBorder.isValid() ? ispec.instrumentBorder : Appearance::skinLogic(QColor(30, 30, 32)),
+                          ispec.instrumentBorder.isValid() ? 1.6 : 1.0));
+            p.setBrush(fill);
             p.drawRoundedRect(QRectF(r).adjusted(3, 3, -3, -3), 7, 7);
-            p.setPen(QPen(QColor(236, 236, 238), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.setPen(QPen(Appearance::skinLogic(QColor(236, 236, 238)), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             p.setBrush(Qt::NoBrush);
             p.translate(r.center());
             p.save();
             // Centre each glyph by its visible extent, not its drawing origin.
             p.translate(xiv::trackInstrumentIconOffset(program));
-            p.setBackground(QBrush(QColor(72, 72, 76)));
+            p.setBackground(QBrush(fill));
             xiv::drawTrackInstrumentIcon(p, program);
             p.restore();
             p.restore();
             return;
         }
         const QRectF b = QRectF(r).adjusted(3, 3, -3, -3);
-        QColor top(98, 98, 102), bottom(76, 76, 80), text(232, 232, 234);
-        if (active && control == TrackControl::Mute) { top = QColor(92, 160, 247); bottom = QColor(59, 125, 221); text = Qt::white; }
-        if (active && control == TrackControl::Solo) { top = QColor(250, 214, 92); bottom = QColor(232, 186, 48); text = QColor(40, 32, 8); }
-        if (!active && control == TrackControl::Visibility) { top = QColor(66, 66, 70); bottom = QColor(56, 56, 60); text = QColor(140, 140, 146); }
+        const auto &spec = Appearance::skinSpec();
+        QColor top = Appearance::skinLogic(QColor(98, 98, 102)), bottom = Appearance::skinLogic(QColor(76, 76, 80)),
+               text = Appearance::skinLogic(QColor(232, 232, 234));
+        if (active && control == TrackControl::Mute) { top = spec.muteOn; bottom = spec.muteOnBottom; text = Qt::white; }
+        if (active && control == TrackControl::Solo) { top = spec.soloOn; bottom = spec.soloOnBottom; text = spec.soloOnText; }
+        if (!active && control == TrackControl::Visibility) {
+            top = Appearance::skinLogic(QColor(66, 66, 70)); bottom = Appearance::skinLogic(QColor(56, 56, 60));
+            text = Appearance::skinLogic(QColor(140, 140, 146));
+        }
         QLinearGradient g(b.topLeft(), b.bottomLeft());
         g.setColorAt(0, top);
         g.setColorAt(1, bottom);
-        p.setPen(QPen(QColor(28, 28, 30), 1));
+        p.setPen(QPen(Appearance::skinLogic(QColor(28, 28, 30)), 1));
         p.setBrush(g);
         p.drawRoundedRect(b, 3.5, 3.5);
         p.setPen(QPen(text, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));

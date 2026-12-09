@@ -141,6 +141,7 @@ bool Appearance::_toolbarCustomizeEnabled = false;
 QStringList Appearance::_toolbarActionOrder = QStringList();
 QStringList Appearance::_toolbarEnabledActions = QStringList();
 QString Appearance::_appIconId = QStringLiteral("roles_trim");
+QList<QColor> Appearance::_ff7WindowColors = Appearance::defaultFf7WindowColors();
 bool Appearance::_toolbarVisible = false;
 bool Appearance::_shuttingDown = false;
 bool Appearance::_skipSettingsSave = false;
@@ -158,8 +159,9 @@ void Appearance::init(QSettings *settings) {
     _showMarkerGuideLines = settings->value("show_marker_guide_lines", true).toBool();
     _colorPreset = static_cast<Appearance::ColorPreset>(settings->value("color_preset", Appearance::PresetDefault).toInt());
     _applicationTheme = static_cast<Appearance::ApplicationTheme>(settings->value("application_theme", Appearance::ThemeLogic).toInt());
-    // Only the Logic skin and the original (Material Dark) UI are offered; anything else maps to Logic.
-    if (_applicationTheme != ThemeLogic && _applicationTheme != ThemeMaterialDark)
+    // Only the Logic family of skins and the original (Material Dark) UI are offered;
+    // anything else maps to Logic.
+    if (!isLogicFamily() && _applicationTheme != ThemeMaterialDark)
         _applicationTheme = ThemeLogic;
     // Builds before the Logic skin forced "application_theme" to Material Dark on every
     // launch, and those settings outlive an uninstall (Windows registry). Nobody chose
@@ -168,6 +170,16 @@ void Appearance::init(QSettings *settings) {
         _applicationTheme = ThemeLogic;
         settings->setValue("application_theme", static_cast<int>(_applicationTheme));
         settings->setValue("ui_skin_logic_migrated", true);
+    }
+    {
+        const QList<QColor> defaults = defaultFf7WindowColors();
+        static const char *keys[] = {"top_left", "top_right", "bottom_left", "bottom_right"};
+        _ff7WindowColors.clear();
+        for (int i = 0; i < 4; ++i) {
+            const QColor c(settings->value(QStringLiteral("ff7_window/%1").arg(QLatin1String(keys[i])),
+                                           defaults.at(i).name()).toString());
+            _ff7WindowColors.append(c.isValid() ? c : defaults.at(i));
+        }
     }
     _appIconId = settings->value("app_icon_palette", QStringLiteral("roles_trim")).toString();
     if (!appIconIds().contains(_appIconId)) _appIconId = QStringLiteral("roles_trim");
@@ -339,6 +351,11 @@ void Appearance::writeSettings(QSettings *settings) {
     settings->setValue("color_preset", static_cast<int>(_colorPreset));
     settings->setValue("application_theme", static_cast<int>(_applicationTheme));
     settings->setValue("app_icon_palette", _appIconId);
+    {
+        static const char *keys[] = {"top_left", "top_right", "bottom_left", "bottom_right"};
+        for (int i = 0; i < 4 && i < _ff7WindowColors.size(); ++i)
+            settings->setValue(QStringLiteral("ff7_window/%1").arg(QLatin1String(keys[i])), _ff7WindowColors.at(i).name());
+    }
     settings->setValue("rendering/smooth_playback_scroll", _smoothPlaybackScrolling);
     settings->setValue("accent_key_highlight", _accentKeyHighlight);
     settings->setValue("toolbar_icon_size", _toolbarIconSize);
@@ -1190,8 +1207,58 @@ void Appearance::setAppIconId(const QString &id) {
     for (QWidget *w : windows) w->setWindowIcon(icon);
 }
 
+bool Appearance::isLogicFamily() {
+    return _applicationTheme >= ThemeLogic && _applicationTheme <= ThemeFFXivDark;
+}
+
+QList<QColor> Appearance::defaultFf7WindowColors() {
+    // FF7's default blue: bright at the top-left, deepening toward the bottom-right.
+    return {QColor(0, 96, 192), QColor(0, 54, 160), QColor(0, 40, 128), QColor(0, 10, 56)};
+}
+
+QList<QColor> Appearance::ff7WindowColors() {
+    return _ff7WindowColors;
+}
+
+void Appearance::setFf7WindowColors(const QList<QColor> &colors) {
+    if (colors.size() != 4) return;
+    _ff7WindowColors = colors;
+}
+
+QImage Appearance::ff7WindowImage(const QSize &size, bool frame) {
+    static QImage cached;
+    static QSize cachedSize;
+    static bool cachedFrame = false;
+    static QList<QColor> cachedColors;
+    if (cached.isNull() || cachedSize != size || cachedFrame != frame || cachedColors != _ff7WindowColors) {
+        const QColor corners[4] = {_ff7WindowColors.value(0), _ff7WindowColors.value(1),
+                                   _ff7WindowColors.value(2), _ff7WindowColors.value(3)};
+        cached = ThemePalettes::ff7WindowImage(corners, std::max(2, size.width()), std::max(2, size.height()), frame);
+        cachedSize = size;
+        cachedFrame = frame;
+        cachedColors = _ff7WindowColors;
+    }
+    return cached;
+}
+
+static QString ff7WindowRules() {
+    if (!Appearance::isLogicFamily() || !Appearance::skinSpec().ff7Window) return QString();
+    const QList<QColor> c = Appearance::ff7WindowColors();
+    const QColor corners[4] = {c.value(0), c.value(1), c.value(2), c.value(3)};
+    return ThemePalettes::ff7WindowStyleSheet(corners);
+}
+
+const ThemePalettes::SkinSpec &Appearance::skinSpec() {
+    return ThemePalettes::skinSpec(int(_applicationTheme));
+}
+
+QColor Appearance::skinLogic(const QColor &color) {
+    if (_applicationTheme == ThemeLogic || !isLogicFamily()) return color;
+    return ThemePalettes::recolor(color, skinSpec());
+}
+
 QColor Appearance::skin(const QColor &color) {
-    if (_applicationTheme != ThemeLogic || !color.isValid()) return color;
+    if (!isLogicFamily() || !color.isValid()) return color;
     float h, s, l, a;
     color.getHslF(&h, &s, &l, &a);
     const float hueDeg = h < 0 ? -1.0f : h * 360.0f;
@@ -1205,36 +1272,13 @@ QColor Appearance::skin(const QColor &color) {
     } else {
         return color;
     }
-    return out;
+    // Skins built on Logic then recolour Logic's version of the colour.
+    return skinLogic(out);
 }
 
 QString Appearance::skinStyleSheet(const QString &styleSheet) {
-    if (_applicationTheme != ThemeLogic || styleSheet.isEmpty()) return styleSheet;
-    static const QRegularExpression colorRe(
-        QStringLiteral("#([0-9A-Fa-f]{6})(?![0-9A-Za-z_])|rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)\\s*(?:,\\s*([0-9.]+)\\s*)?\\)"));
-    QString out;
-    out.reserve(styleSheet.size());
-    qsizetype last = 0;
-    auto it = colorRe.globalMatch(styleSheet);
-    while (it.hasNext()) {
-        const QRegularExpressionMatch m = it.next();
-        out += QStringView(styleSheet).mid(last, m.capturedStart() - last);
-        if (m.capturedLength(1) > 0) {
-            out += skin(QColor(QLatin1Char('#') + m.captured(1))).name(QColor::HexRgb).toUpper();
-        } else {
-            QColor c(m.captured(2).toInt(), m.captured(3).toInt(), m.captured(4).toInt());
-            const QColor mapped = skin(c);
-            if (m.capturedLength(5) > 0) {
-                out += QStringLiteral("rgba(%1, %2, %3, %4)").arg(mapped.red()).arg(mapped.green())
-                           .arg(mapped.blue()).arg(m.captured(5));
-            } else {
-                out += QStringLiteral("rgb(%1, %2, %3)").arg(mapped.red()).arg(mapped.green()).arg(mapped.blue());
-            }
-        }
-        last = m.capturedEnd();
-    }
-    out += QStringView(styleSheet).mid(last);
-    return out;
+    if (!isLogicFamily() || styleSheet.isEmpty()) return styleSheet;
+    return ThemePalettes::mapStyleSheetColors(styleSheet, [](const QColor &c) { return skin(c); });
 }
 
 // Re-skins a widget's own stylesheet. The unskinned original is kept in a dynamic
@@ -1253,6 +1297,12 @@ static void skinWidgetStyleSheet(QWidget *w, bool force) {
     QString skinned = Appearance::skinStyleSheet(original);
     if (Appearance::applicationTheme() == Appearance::ThemeLogic)
         skinned += ThemePalettes::getLogicWidgetStyleSheet(w->objectName());
+    else if (Appearance::isLogicFamily()) {
+        const QString extra = ThemePalettes::getSkinWidgetStyleSheet(w->objectName(), Appearance::skinSpec());
+        skinned += extra;
+        // A panel's own stylesheet wins over the application's, so FF7 windows go here too.
+        if (!extra.isEmpty()) skinned += ff7WindowRules();
+    }
     w->setProperty("xivSkinOriginal", original);
     w->setProperty("xivSkinApplied", skinned);
     if (skinned != current) w->setStyleSheet(skinned);
@@ -1305,9 +1355,10 @@ void Appearance::applyStyle() {
     if (_applicationTheme == ThemeLight || _applicationTheme == ThemeSakura || _applicationTheme == ThemeAiry) {
         desiredScheme = Qt::ColorScheme::Light;
     } else if (_applicationTheme == ThemeDark || _applicationTheme == ThemeAMOLED || 
-               _applicationTheme == ThemeMaterialDark || _applicationTheme == ThemeNord ||
-               _applicationTheme == ThemeLogic) {
+               _applicationTheme == ThemeMaterialDark || _applicationTheme == ThemeNord) {
         desiredScheme = Qt::ColorScheme::Dark;
+    } else if (isLogicFamily()) {
+        desiredScheme = skinSpec().light ? Qt::ColorScheme::Light : Qt::ColorScheme::Dark;
     }
     if (desiredScheme != s_lastSetScheme) {
         s_lastSetScheme = desiredScheme;
@@ -1341,6 +1392,10 @@ void Appearance::applyStyle() {
         } else if (_applicationTheme == ThemeLogic) {
             app->setPalette(ThemePalettes::getLogicPalette());
             app->setStyleSheet(ThemePalettes::getLogicStyleSheet());
+        } else if (isLogicFamily()) {
+            ThemePalettes::loadSkinFonts();
+            app->setPalette(ThemePalettes::getSkinPalette(skinSpec()));
+            app->setStyleSheet(ThemePalettes::getSkinStyleSheet(skinSpec()) + ff7WindowRules());
         }
     } else {
         // Clear the custom palette flag so native drawing routines use
@@ -1386,7 +1441,7 @@ void Appearance::applyStyle() {
         applyTitleBarColor(widget);
     }
 #endif
-    if (shouldUseDarkMode() && _applicationTheme != ThemeLogic) {
+    if (shouldUseDarkMode() && !isLogicFamily()) {
         auto palette = app->palette();
         palette.setColor(QPalette::Base, QColor("#26313D"));
         palette.setColor(QPalette::Text, QColor("#F4F8FF"));
@@ -1405,7 +1460,7 @@ void Appearance::applyTitleBarColor(QWidget* widget) {
 #ifdef Q_OS_WIN
     if (!widget || !widget->winId()) return;
 
-    BOOL dark = shouldUseDarkMode() ? TRUE : FALSE;
+    BOOL dark = (isLogicFamily() ? !skinSpec().light : shouldUseDarkMode()) ? TRUE : FALSE;
     DwmSetWindowAttribute((HWND)widget->winId(), 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &dark, sizeof(dark));
     DwmSetWindowAttribute((HWND)widget->winId(), 19 /*older win10 versions*/, &dark, sizeof(dark));
     
@@ -1421,8 +1476,9 @@ void Appearance::applyTitleBarColor(QWidget* widget) {
         captionColor = RGB(46, 52, 64); // Nord0
     } else if (_applicationTheme == ThemeAiry) {
         captionColor = RGB(250, 252, 255); // Airy light background
-    } else if (_applicationTheme == ThemeLogic) {
-        captionColor = RGB(46, 46, 48); // Logic window chrome
+    } else if (isLogicFamily()) {
+        const QColor c = skinSpec().caption; // Logic: 46, 46, 48 window chrome
+        captionColor = RGB(c.red(), c.green(), c.blue());
     }
     DwmSetWindowAttribute((HWND)widget->winId(), 35 /*DWMWA_CAPTION_COLOR*/, &captionColor, sizeof(captionColor));
 #endif
@@ -1459,7 +1515,8 @@ bool Appearance::shouldUseDarkMode() {
         return false;
     } else if (_applicationTheme == ThemeDark || _applicationTheme == ThemeAMOLED || 
                _applicationTheme == ThemeMaterialDark || _applicationTheme == ThemeNord ||
-               _applicationTheme == ThemeLogic) {
+               isLogicFamily()) {
+        // Skins built on Logic keep Logic's (dark) paint paths, recoloured by skin().
         darkModeResult = true;
         return true;
     }
@@ -1505,6 +1562,7 @@ QColor Appearance::backgroundShade() {
 }
 
 QColor Appearance::foregroundColor() {
+    if (isLogicFamily() && _applicationTheme != ThemeLogic) return skinLogic(QColor(214, 214, 216));
     if (shouldUseDarkMode()) {
         return skin(QColor(255, 255, 255)); // White
     }
@@ -1533,6 +1591,8 @@ QColor Appearance::grayColor() {
 }
 
 QColor Appearance::pianoWhiteKeyColor() {
+    // Also the Piano Roll ruler background.
+    if (isLogicFamily() && skinSpec().rulerBackground.isValid()) return skinSpec().rulerBackground;
     if (_applicationTheme == ThemeLogic) {
         return skin(QColor(62, 62, 65));
     }
@@ -1675,6 +1735,7 @@ QColor Appearance::pianoBlackKeyActiveColor() {
 }
 
 QColor Appearance::stripHighlightColor() {
+    if (isLogicFamily() && skinSpec().stripWhite.isValid()) return skinSpec().stripWhite;
     if (_applicationTheme == ThemeLogic) {
         return QColor(56, 56, 59); // Logic: white-key rows
     }
@@ -1697,6 +1758,7 @@ QColor Appearance::stripHighlightColor() {
 }
 
 QColor Appearance::stripNormalColor() {
+    if (isLogicFamily() && skinSpec().stripBlack.isValid()) return skinSpec().stripBlack;
     if (_applicationTheme == ThemeLogic) {
         return QColor(44, 44, 47); // Logic: black-key rows
     }
@@ -1732,6 +1794,7 @@ QColor Appearance::rangeLineColor() {
 }
 
 QColor Appearance::velocityBackgroundColor() {
+    if (isLogicFamily() && skinSpec().velocityBackground.isValid()) return skinSpec().velocityBackground;
     if (_applicationTheme == ThemeSakura) {
         return skin(QColor(255, 245, 250)); // Very light pink
     }
@@ -1751,6 +1814,7 @@ QColor Appearance::velocityBackgroundColor() {
 }
 
 QColor Appearance::velocityGridColor() {
+    if (isLogicFamily() && skinSpec().velocityGrid.isValid()) return skinSpec().velocityGrid;
     if (_applicationTheme == ThemeSakura) {
         return skin(QColor(255, 220, 230)); // Pink grid
     }
@@ -1777,6 +1841,7 @@ QColor Appearance::systemTextColor() {
 }
 
 QColor Appearance::systemWindowColor() {
+    if (isLogicFamily() && skinSpec().rulerBackground.isValid()) return skinSpec().rulerBackground;
     if (_applicationTheme == ThemeSakura) {
         return skin(QColor(255, 235, 245)); // Muted pink background for measure timeline
     }
@@ -1889,6 +1954,7 @@ QColor Appearance::timeSignatureToolHighlightColor() {
 }
 
 QColor Appearance::pianoKeyLineHighlightColor() {
+    if (isLogicFamily() && skinSpec().keyLineHighlight.isValid()) return skinSpec().keyLineHighlight;
     if (shouldUseDarkMode()) {
         return skin(QColor(80, 120, 160, 80)); // Much brighter blue with higher opacity for dark mode
     }
@@ -1896,6 +1962,7 @@ QColor Appearance::pianoKeyLineHighlightColor() {
 }
 
 QColor Appearance::measureTextColor() {
+    if (isLogicFamily() && skinSpec().measureText.isValid()) return skinSpec().measureText;
     if (_applicationTheme == ThemeMaterialDark) {
         return skin(QColor(180, 190, 200));
     }
@@ -1912,6 +1979,7 @@ QColor Appearance::measureTextColor() {
 }
 
 QColor Appearance::measureBarColor() {
+    if (isLogicFamily() && skinSpec().measureBar.isValid()) return skinSpec().measureBar;
     if (_applicationTheme == ThemeSakura) {
         return skin(QColor(255, 182, 193)); // Light pink
     }
@@ -1931,6 +1999,7 @@ QColor Appearance::measureBarColor() {
 }
 
 QColor Appearance::measureLineColor() {
+    if (isLogicFamily() && skinSpec().measureLine.isValid()) return skinSpec().measureLine;
     if (_applicationTheme == ThemeSakura) {
         return skin(QColor(255, 105, 180)); // Hot pink
     }
@@ -1950,6 +2019,7 @@ QColor Appearance::measureLineColor() {
 }
 
 QColor Appearance::timelineGridColor() {
+    if (isLogicFamily() && skinSpec().timelineGrid.isValid()) return skinSpec().timelineGrid;
     if (_applicationTheme == ThemeSakura) {
         return skin(QColor(255, 215, 230)); // Light pink grid
     }
@@ -2031,7 +2101,7 @@ QPixmap Appearance::adjustIconForDarkMode(const QPixmap &original, const QString
         return QPixmap(); // Return empty pixmap to avoid crashes
     }
 
-    if (!shouldUseDarkMode()) {
+    if (!shouldUseDarkMode() || (isLogicFamily() && !skinSpec().iconTint.isValid())) {
         return original;
     }
 
@@ -2060,6 +2130,8 @@ QPixmap Appearance::adjustIconForDarkMode(const QPixmap &original, const QString
     QColor iconColor = QColor(180, 180, 180); // Default light gray
     if (_applicationTheme == ThemeAMOLED || _applicationTheme == ThemeMaterialDark || _applicationTheme == ThemeNord) {
         iconColor = Qt::white; // White icons for very dark custom themes
+    } else if (isLogicFamily()) {
+        iconColor = skinSpec().iconTint; // Logic: 180, 180, 180
     }
     
     painter.fillRect(adjusted.rect(), iconColor);
