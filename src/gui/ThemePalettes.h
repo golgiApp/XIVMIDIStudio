@@ -56,6 +56,16 @@ namespace ThemePalettes {
      */
     QString getAiryStyleSheet();
 
+    /**
+     * \brief Returns the palette for the Logic theme (inspired by Logic Pro X)
+     */
+    QPalette getLogicPalette();
+
+    /**
+     * \brief Returns the stylesheet for the Logic theme
+     */
+    QString getLogicStyleSheet();
+
 }
 
 #endif // THEMEPALETTES_H_

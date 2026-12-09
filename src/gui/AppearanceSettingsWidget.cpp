@@ -127,9 +127,15 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
     connect(styleCombo, SIGNAL(currentTextChanged(QString)), this, SLOT(styleChanged(QString)));
     styleLayout->addWidget(styleCombo, 0, 1);
 
-    // XIV MIDI Studio is permanently dark. Do not expose a theme selector.
-    _themeCombo = nullptr;
-    Appearance::setApplicationTheme(Appearance::ThemeMaterialDark);
+    // Skin selector: "Logic" (default) or the original "Classic" UI. Both are dark.
+    styleLayout->addWidget(new QLabel(tr("Skin")), 1, 0);
+    _themeCombo = new QComboBox(this);
+    _themeCombo->addItem(tr("Logic"), int(Appearance::ThemeLogic));
+    _themeCombo->addItem(tr("Classic"), int(Appearance::ThemeMaterialDark));
+    int skinIndex = _themeCombo->findData(int(Appearance::applicationTheme()));
+    _themeCombo->setCurrentIndex(skinIndex >= 0 ? skinIndex : 0);
+    connect(_themeCombo, SIGNAL(currentIndexChanged(int)), this, SLOT(themeChanged(int)));
+    styleLayout->addWidget(_themeCombo, 1, 1);
 
     styleLayout->addWidget(new QLabel(tr("Color Preset")), 2, 0);
     QComboBox *presetCombo = new QComboBox(this);
@@ -346,21 +352,7 @@ void AppearanceSettingsWidget::accentKeyHighlightChanged(bool enabled) {
 }
 
 void AppearanceSettingsWidget::styleChanged(const QString &style) {
-    if (style.toLower() == "windowsvista") {
-        if (_themeCombo) {
-            _themeCombo->setEnabled(false);
-            _themeCombo->blockSignals(true);
-            _themeCombo->setCurrentIndex(0); // Force to Default
-            _themeCombo->blockSignals(false);
-            Appearance::setApplicationTheme(Appearance::ThemeAuto);
-        }
-    } else {
-        if (_themeCombo) {
-            _themeCombo->setEnabled(true);
-        }
-    }
     Appearance::setApplicationStyle(style);
-    Appearance::setApplicationTheme(Appearance::ThemeMaterialDark);
     Appearance::save();
 
     // Force immediate color refresh for all widgets
@@ -370,8 +362,9 @@ void AppearanceSettingsWidget::styleChanged(const QString &style) {
     update();
 }
 
-void AppearanceSettingsWidget::themeChanged(int /*index*/) {
-    Appearance::setApplicationTheme(Appearance::ThemeMaterialDark);
+void AppearanceSettingsWidget::themeChanged(int index) {
+    if (!_themeCombo) return;
+    Appearance::setApplicationTheme(static_cast<Appearance::ApplicationTheme>(_themeCombo->itemData(index).toInt()));
     Appearance::save();
     
     // Apply style sets palette and resets theme override

@@ -195,7 +195,8 @@ public:
         ThemeAMOLED,
         ThemeMaterialDark,
         ThemeNord,
-        ThemeAiry
+        ThemeAiry,
+        ThemeLogic ///< Logic Pro X inspired dark skin (default on fresh install)
     };
 
     static ColorPreset colorPreset();

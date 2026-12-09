@@ -119,7 +119,7 @@ bool Appearance::_showTextEventMarkers = false;
 Appearance::MarkerColorMode Appearance::_markerColorMode = Appearance::ColorByTrack;
 bool Appearance::_showMarkerGuideLines = true;
 Appearance::ColorPreset Appearance::_colorPreset = Appearance::PresetDefault;
-Appearance::ApplicationTheme Appearance::_applicationTheme = Appearance::ThemeAuto;
+Appearance::ApplicationTheme Appearance::_applicationTheme = Appearance::ThemeLogic;
 bool Appearance::_smoothPlaybackScrolling = false;
 bool Appearance::_accentKeyHighlight = true;
 
@@ -150,7 +150,10 @@ void Appearance::init(QSettings *settings) {
     _markerColorMode = static_cast<Appearance::MarkerColorMode>(settings->value("marker_color_mode", Appearance::ColorByTrack).toInt());
     _showMarkerGuideLines = settings->value("show_marker_guide_lines", true).toBool();
     _colorPreset = static_cast<Appearance::ColorPreset>(settings->value("color_preset", Appearance::PresetDefault).toInt());
-    _applicationTheme = static_cast<Appearance::ApplicationTheme>(settings->value("application_theme", Appearance::ThemeAuto).toInt());
+    _applicationTheme = static_cast<Appearance::ApplicationTheme>(settings->value("application_theme", Appearance::ThemeLogic).toInt());
+    // Only the Logic skin and the original (Material Dark) UI are offered; anything else maps to Logic.
+    if (_applicationTheme != ThemeLogic && _applicationTheme != ThemeMaterialDark)
+        _applicationTheme = ThemeLogic;
     _smoothPlaybackScrolling = settings->value("rendering/smooth_playback_scroll", false).toBool();
     _accentKeyHighlight = settings->value("accent_key_highlight", false).toBool();
 
@@ -1156,7 +1159,8 @@ void Appearance::applyStyle() {
     if (_applicationTheme == ThemeLight || _applicationTheme == ThemeSakura || _applicationTheme == ThemeAiry) {
         desiredScheme = Qt::ColorScheme::Light;
     } else if (_applicationTheme == ThemeDark || _applicationTheme == ThemeAMOLED || 
-               _applicationTheme == ThemeMaterialDark || _applicationTheme == ThemeNord) {
+               _applicationTheme == ThemeMaterialDark || _applicationTheme == ThemeNord ||
+               _applicationTheme == ThemeLogic) {
         desiredScheme = Qt::ColorScheme::Dark;
     }
     // WindowsVista style does not support dark mode — always force Light.
@@ -1192,6 +1196,9 @@ void Appearance::applyStyle() {
         } else if (_applicationTheme == ThemeAiry) {
             app->setPalette(ThemePalettes::getAiryPalette());
             app->setStyleSheet(ThemePalettes::getAiryStyleSheet());
+        } else if (_applicationTheme == ThemeLogic) {
+            app->setPalette(ThemePalettes::getLogicPalette());
+            app->setStyleSheet(ThemePalettes::getLogicStyleSheet());
         }
     } else {
         // Clear the custom palette flag so native drawing routines use
@@ -1229,7 +1236,7 @@ void Appearance::applyStyle() {
         applyTitleBarColor(widget);
     }
 #endif
-    if (shouldUseDarkMode()) {
+    if (shouldUseDarkMode() && _applicationTheme != ThemeLogic) {
         auto palette = app->palette();
         palette.setColor(QPalette::Base, QColor("#26313D"));
         palette.setColor(QPalette::Text, QColor("#F4F8FF"));
@@ -1264,6 +1271,8 @@ void Appearance::applyTitleBarColor(QWidget* widget) {
         captionColor = RGB(46, 52, 64); // Nord0
     } else if (_applicationTheme == ThemeAiry) {
         captionColor = RGB(250, 252, 255); // Airy light background
+    } else if (_applicationTheme == ThemeLogic) {
+        captionColor = RGB(46, 46, 48); // Logic window chrome
     }
     DwmSetWindowAttribute((HWND)widget->winId(), 35 /*DWMWA_CAPTION_COLOR*/, &captionColor, sizeof(captionColor));
 #endif
@@ -1299,7 +1308,8 @@ bool Appearance::shouldUseDarkMode() {
         darkModeResult = false;
         return false;
     } else if (_applicationTheme == ThemeDark || _applicationTheme == ThemeAMOLED || 
-               _applicationTheme == ThemeMaterialDark || _applicationTheme == ThemeNord) {
+               _applicationTheme == ThemeMaterialDark || _applicationTheme == ThemeNord ||
+               _applicationTheme == ThemeLogic) {
         darkModeResult = true;
         return true;
     }
@@ -1373,6 +1383,9 @@ QColor Appearance::grayColor() {
 }
 
 QColor Appearance::pianoWhiteKeyColor() {
+    if (_applicationTheme == ThemeLogic) {
+        return QColor(62, 62, 65);
+    }
     if (_applicationTheme == ThemeMaterialDark) {
         return QColor(55, 55, 58);
     }
@@ -1389,6 +1402,9 @@ QColor Appearance::pianoWhiteKeyColor() {
 }
 
 QColor Appearance::pianoBlackKeyColor() {
+    if (_applicationTheme == ThemeLogic) {
+        return QColor(24, 24, 26);
+    }
     if (_applicationTheme == ThemeMaterialDark) {
         return QColor(22, 22, 25);
     }
@@ -1405,6 +1421,9 @@ QColor Appearance::pianoBlackKeyColor() {
 }
 
 QColor Appearance::pianoWhiteKeyHoverColor() {
+    if (_applicationTheme == ThemeLogic) {
+        return QColor(80, 80, 84);
+    }
     if (_applicationTheme == ThemeMaterialDark) {
         return QColor(70, 70, 75);
     }
@@ -1421,6 +1440,9 @@ QColor Appearance::pianoWhiteKeyHoverColor() {
 }
 
 QColor Appearance::pianoBlackKeyHoverColor() {
+    if (_applicationTheme == ThemeLogic) {
+        return QColor(46, 46, 49);
+    }
     if (_applicationTheme == ThemeMaterialDark) {
         return QColor(45, 45, 48);
     }
@@ -1437,6 +1459,9 @@ QColor Appearance::pianoBlackKeyHoverColor() {
 }
 
 QColor Appearance::pianoWhiteKeySelectedColor() {
+    if (_applicationTheme == ThemeLogic) {
+        return QColor(92, 96, 104);
+    }
     if (_applicationTheme == ThemeMaterialDark) {
         return QColor(80, 85, 90);
     }
@@ -1453,6 +1478,9 @@ QColor Appearance::pianoWhiteKeySelectedColor() {
 }
 
 QColor Appearance::pianoBlackKeySelectedColor() {
+    if (_applicationTheme == ThemeLogic) {
+        return QColor(58, 60, 66);
+    }
     if (_applicationTheme == ThemeMaterialDark) {
         return QColor(50, 50, 55);
     }
@@ -1474,6 +1502,7 @@ QColor Appearance::pianoWhiteKeyActiveColor() {
     if (_applicationTheme == ThemeAMOLED) return QColor(230, 126, 34); // AMOLED orange
     if (_applicationTheme == ThemeMaterialDark) return QColor(4, 185, 127); // Material green
     if (_applicationTheme == ThemeAiry) return QColor(150, 200, 255); // Airy blue
+    if (_applicationTheme == ThemeLogic) return QColor(61, 130, 222); // Logic blue
     
     if (shouldUseDarkMode()) {
         return QColor(60, 70, 90); // Matches programEventHighlightColor (meta area blue row)
@@ -1487,6 +1516,7 @@ QColor Appearance::pianoBlackKeyActiveColor() {
     if (_applicationTheme == ThemeAMOLED) return QColor(210, 100, 20); // Darker orange
     if (_applicationTheme == ThemeMaterialDark) return QColor(0, 150, 100); // Darker green
     if (_applicationTheme == ThemeAiry) return QColor(120, 180, 255); // Slightly darker airy blue
+    if (_applicationTheme == ThemeLogic) return QColor(45, 105, 190); // Darker Logic blue
 
     if (shouldUseDarkMode()) {
         return QColor(45, 55, 70); // Matches programEventNormalColor (meta area dark blue row)

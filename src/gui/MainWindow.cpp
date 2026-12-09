@@ -219,10 +219,11 @@ MainWindow::MainWindow(QString initFile)
     file = 0;
     _settings = Appearance::settings(this);
     _showAllTracksInPianoRoll = _settings->value("ffxiv/piano_roll_show_all_tracks", false).toBool();
-    // XIV MIDI Studio has one permanent dark UI; don't honor any saved
-    // light-mode override from an earlier MidiEditor installation.
+    // XIV MIDI Studio is always dark. The user picks between the "Logic" skin
+    // (default on a fresh install) and the original "Classic" UI in Settings >
+    // Appearance; that choice is stored in "application_theme" and Appearance::init
+    // reads it back, so it persists across restarts.
     _settings->setValue("ffxiv/modern_dark_workspace", true);
-    _settings->setValue("application_theme", int(Appearance::ThemeMaterialDark));
 
     _moveSelectedEventsToChannelMenu = 0;
     _moveSelectedEventsToTrackMenu = 0;

@@ -4,6 +4,11 @@ Rudimentary changelog of new features & fixes between recent versions.
 A more complete summary of all noteworthly changes can be found on the releases page.
 https://github.com/golgiApp/XIVMIDIStudio/releases
 
+## [Unreleased]
+
+- Add the **Logic** skin, a dark UI modeled on Logic Pro X (charcoal chrome, graphite buttons, Logic-blue accents). It is the default on a fresh install; the previous UI remains available as **Classic** under Settings > Appearance > Skin, and the choice is remembered between launches. Existing installs keep the skin they were already using.
+- Replace the application icon, window icon, About/dialog logo, installer logo and manual logo with the new "Track Stack" icon (`scripts/generate_icons.py` regenerates every size/format).
+
 ## [0.4.4] - 2026-12-09
 
 - Condense global visibility and audibility to one stateful menu entry each (Show/Hide All Tracks, Mute/Unmute All Tracks); they act on tracks only and clear stale channel mute/hide flags so individual track controls work afterwards.
