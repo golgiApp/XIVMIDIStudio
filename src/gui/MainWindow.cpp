@@ -5274,7 +5274,15 @@ void MainWindow::copy() {
 }
 
 void MainWindow::paste() {
-    if (_arrangementWidget && _arrangementWidget->hasFocus() && _arrangementWidget->pasteSelectedMaterial()) return;
+    // Paste what is actually on the clipboard. Regions copied in another project
+    // used to be ignored unless the arrangement happened to have keyboard focus,
+    // and focus alone decided where notes went. Focus is only the tie-breaker.
+    const auto *mime = QApplication::clipboard()->mimeData();
+    const bool haveRegions = mime && mime->hasFormat(xiv::regionMime);
+    const bool haveNotes = SharedClipboard::instance()->hasData();
+    const bool arrangementFirst = _arrangementWidget &&
+        (_arrangementWidget->hasFocus() || (haveRegions && !haveNotes));
+    if (arrangementFirst && _arrangementWidget->pasteSelectedMaterial()) return;
     if (mw_matrixWidget->regionViewEnabled()) {
         mw_matrixWidget->pasteNotesAtPlayhead();
         return;

@@ -151,7 +151,14 @@ public:
     }
     bool pasteSelectedMaterial() {
         if (_tempoFocus) { pasteTempoPoints(); return true; }
-        if (!_selected || !_file) return false;
+        if (!_file) return false;
+        // Only claim the paste when regions are on the clipboard; otherwise let
+        // the caller try the note clipboard instead of silently doing nothing.
+        if (xiv::systemRegionClipboard(_file->ticksPerQuarter()).empty()) return false;
+        if (!_selected) {
+            QToolTip::showText(QCursor::pos(), tr("Select a destination track, then paste again."), this);
+            return true;
+        }
         pasteRegionAtPlayhead(_file->tracks()->indexOf(_selected)); return true;
     }
     void filterTrackRegions(MidiTrack *track, int mode) {
