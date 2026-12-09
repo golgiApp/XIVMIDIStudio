@@ -458,6 +458,7 @@ public:
         _sectionPressed = false;
         pendingNoteSelection = {};
         _regionsReady = false;
+        _awaitingInitialRegion.clear();
         _regionTracks.clear();
         _lastSavedRegionTracks = file ? *file->tracks() : QList<MidiTrack *>{};
         _regionTrackEditPendingSave = false;
@@ -694,7 +695,13 @@ public:
                 MidiTrack *track = _file->tracks()->at(i);
                 if (_regionsReady && previousTracks.contains(track)) continue;
                 const auto &notes = _preview[track];
-                if (notes.isEmpty()) continue;
+                if (notes.isEmpty()) {
+                    // A track created empty (Add Track, Split Channels to Tracks)
+                    // may receive its notes after this rebuild. Remember it so it
+                    // still gets an initial region once notes arrive.
+                    _awaitingInitialRegion.insert(track);
+                    continue;
+                }
                 int lastTick = notes.first().endTick;
                 for (const auto &note : notes) {
                     lastTick = std::max(lastTick, note.endTick);
@@ -707,6 +714,23 @@ public:
             _regionTracks = tracks;
             if (!_regionsReady) loadRegionLayout();
             _regionsReady = true;
+        }
+        // Give tracks that were empty when first seen a region once notes appear.
+        // Only tracks that never had any region qualify, so deliberately deleted
+        // regions are not resurrected from the source notes.
+        for (auto it = _awaitingInitialRegion.begin(); it != _awaitingInitialRegion.end();) {
+            const int row = tracks.indexOf(*it);
+            bool hasRegion = false;
+            if (row >= 0)
+                for (const auto &region : _regions.regions())
+                    if (region.trackIndex == row) { hasRegion = true; break; }
+            if (row < 0 || hasRegion) { it = _awaitingInitialRegion.erase(it); continue; }
+            const auto &notes = _preview[*it];
+            if (notes.isEmpty()) { ++it; continue; }
+            int lastTick = notes.first().endTick;
+            for (const auto &note : notes) lastTick = std::max(lastTick, note.endTick);
+            _regions.addInitial(row, 0, std::max(1, lastTick));
+            it = _awaitingInitialRegion.erase(it);
         }
         const auto publish = [this]() { _file->setRegionLayout(_regions); };
         if (MidiPlayer::isPlaying()) MidiPlayer::playerThread()->editPlayback(publish);
@@ -2131,6 +2155,7 @@ private:
     };
     xiv::MidiRegionModel _regions;
     bool _regionsReady = false;
+    QSet<MidiTrack *> _awaitingInitialRegion;
     QList<MidiTrack *> _regionTracks;
     QList<MidiTrack *> _lastSavedRegionTracks;
     QList<int> _lastSavedRegionChannels;
