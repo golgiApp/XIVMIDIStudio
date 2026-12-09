@@ -250,4 +250,64 @@ QString getLogicStyleSheet() {
     )QSS");
 }
 
+QString getLogicWidgetStyleSheet(const QString &objectName) {
+    // Shared Logic button look: graphite gradient, dark hairline, Logic-blue when on.
+    static const QString buttons = QStringLiteral(
+        "QToolButton { color:#E8E8EA; border:1px solid #1E1E20; border-radius:5px;"
+        " background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #626266,stop:1 #4C4C50); }"
+        "QToolButton:hover:enabled { background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #707075,stop:1 #58585D); }"
+        "QToolButton:pressed { background:#303033; }"
+        "QToolButton:checked { color:#FFFFFF; border-color:#24579E;"
+        " background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #5498F6,stop:1 #3B7DDD); }"
+        "QToolButton:disabled { color:#808084; background:#3E3E41; border-color:#2A2A2C; }");
+    if (objectName == QLatin1String("xivControlBar")) {
+        return QStringLiteral(
+            "QWidget#xivControlBar { border-bottom:1px solid #121213;"
+            " background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #4A4A4D,stop:1 #39393C); }")
+            + QString(buttons).replace(QLatin1String("QToolButton"), QLatin1String("QWidget#xivControlBar QToolButton"))
+            + QStringLiteral(
+            "QWidget#xivControlBar QToolButton[xivTransport=\"true\"] { border-radius:6px; }"
+            "QWidget#xivControlBar QToolButton#xivPlay[playing=\"true\"] { border-color:#1C6B32;"
+            " background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #4CC56A,stop:1 #2E9E4C); }"
+            "QWidget#xivControlBar QToolButton#xivRecord[recording=\"true\"] { border-color:#8A221E;"
+            " background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #EE5A52,stop:1 #C9372F); }"
+            "QWidget#xivLcd { border:1px solid #0E0E0F; border-radius:7px;"
+            " background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #1A1C20,stop:1 #25282D); }"
+            "QWidget#xivControlBar QToolButton[xivLcdButton=\"true\"] { background:transparent; border:0; }"
+            "QWidget#xivControlBar QToolButton[xivLcdButton=\"true\"]:hover:enabled { background:#30343B; }"
+            "QWidget#xivControlBar QLabel[xivReadout=\"true\"] { color:#F4F6F9; font-size:17px; font-weight:600; }"
+            "QWidget#xivControlBar QLabel[xivCaption=\"true\"] { color:#8D9198; }"
+            "QWidget#xivControlBar QFrame[xivDivider=\"true\"] { background:#3A3D43; }"
+            // Master volume: Logic's green-filled level strip with a graphite fader cap.
+            "QSlider#xivMasterVolume { min-height:22px; }"
+            "QSlider#xivMasterVolume::groove:horizontal { height:8px; border-radius:4px;"
+            " background:#1B1B1D; border:1px solid #101011; }"
+            "QSlider#xivMasterVolume::sub-page:horizontal { border-radius:4px; border:1px solid #1D5E2A;"
+            " background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #7BE07F,stop:1 #34A84A); }"
+            "QSlider#xivMasterVolume::add-page:horizontal { border-radius:4px; background:#1B1B1D; }"
+            "QSlider#xivMasterVolume::handle:horizontal { width:10px; margin:-6px 0; border-radius:3px;"
+            " border:1px solid #1E1E20;"
+            " background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #E4E4E6,stop:1 #A8A8AC); }");
+    }
+    if (objectName == QLatin1String("ffxivPianoHeader")) {
+        return QStringLiteral(
+            "QWidget#ffxivPianoHeader { background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #444447,stop:1 #39393C);"
+            " border-top:1px solid #121213; border-bottom:1px solid #121213; }")
+            + QString(buttons).replace(QLatin1String("QToolButton"), QLatin1String("QWidget#ffxivPianoHeader QToolButton"));
+    }
+    if (objectName == QLatin1String("xivInspector")) {
+        return QStringLiteral(
+            "QWidget#xivInspector { background:#323235; }"
+            "QWidget#xivInspector QGroupBox { color:#D0D0D3; border:1px solid #47474A;"
+            " border-radius:5px; background:#3A3A3D; }"
+            "QWidget#xivInspector QGroupBox::title { color:#D0D0D3; }")
+            + QString(buttons).replace(QLatin1String("QToolButton"), QLatin1String("QWidget#xivInspector QToolButton"));
+    }
+    if (objectName == QLatin1String("ffxivVelocityArea")) {
+        return QStringLiteral("QWidget#ffxivVelocityArea { background:#2F2F32; border-top:1px solid #121213; }")
+            + QString(buttons);
+    }
+    return QString();
+}
+
 } // namespace ThemePalettes

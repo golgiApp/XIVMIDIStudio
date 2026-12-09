@@ -1570,6 +1570,7 @@ MainWindow::MainWindow(QString initFile)
     fixChannelsButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     bar->addSpacing(8);
     auto *volume = new QSlider(Qt::Horizontal, controlBar);
+    volume->setObjectName(QStringLiteral("xivMasterVolume"));
     volume->setRange(0, 100);
     volume->setFixedWidth(100);
     volume->setValue(_settings->value("playback/master_volume", 100).toInt());

@@ -1042,7 +1042,7 @@ protected:
                     // name bar; selection brightens the body and draws a white frame.
                     int rh = 0, rs = 0, rl = 0, ra = 255;
                     accent.getHsl(&rh, &rs, &rl, &ra);
-                    if (rh >= 0) accent.setHsl(rh, std::clamp(rs, 110, 190), std::clamp(rl, 105, 140));
+                    if (rh >= 0) accent.setHsl(rh, std::clamp(rs, 150, 225), std::clamp(rl, 100, 132));
                     regionFill = selectedRegion ? accent.lighter(118) : accent;
                     regionFill.setAlpha(255);
                 }
@@ -1060,13 +1060,13 @@ protected:
                     p.fillRect(regionRect, regionFill);
                     if (logic)
                         p.fillRect(QRect(regionRect.left(), regionRect.top(), regionRect.width(),
-                                         std::min(16, regionRect.height())), regionFill.lighter(125));
+                                         std::min(16, regionRect.height())), regionFill.lighter(118));
                     p.setBrush(Qt::NoBrush);
                     p.drawRect(outline);
                 }
                 // A small title identifies each selectable region.
                 p.setFont(QFont(QStringLiteral("Segoe UI"), 8, QFont::DemiBold));
-                p.setPen(logic ? QColor(20, 20, 22)
+                p.setPen(logic ? QColor(255, 255, 255)
                                : (selectedRegion ? Appearance::skin(QColor("#FFE0AC")) : Appearance::skin(QColor("#AFBBCB"))));
                 // Dedicated upper-right looping handle, distinct from
                 // draggable left/right trim edges.
@@ -1143,9 +1143,9 @@ protected:
                                     std::max(0, width() - headerWidth - 6),
                                     laneHeight - 4));
                 p.setPen(Qt::NoPen);
-                // Logic draws region notes as dark marks on the coloured body.
+                // Logic draws region notes as light marks on the vivid region body.
                 const QColor noteMark = Appearance::applicationTheme() == Appearance::ThemeLogic
-                                            ? QColor(16, 16, 18, 175) : previewAccent.lighter(145);
+                                            ? QColor(255, 255, 255, 225) : previewAccent.lighter(145);
                 p.setBrush(noteMark);
                 for (const auto &note : renderedNotes) {
                     if (note.endTick < visibleStartTick || note.startTick > endTick) continue;
@@ -3954,6 +3954,10 @@ private:
     QRect actionsRect(int y) const { return QRect(headerWidth - 47, y + 52, 35, 24); }
     static void drawButton(QPainter &p, const QRect &r, TrackControl control,
                            bool active, const QColor &accent, int program = -1) {
+        if (Appearance::applicationTheme() == Appearance::ThemeLogic) {
+            drawLogicButton(p, r, control, active, program);
+            return;
+        }
         p.save();
         p.setRenderHint(QPainter::Antialiasing);
         p.setPen(QPen(active ? accent.lighter(145) : Appearance::skin(QColor("#62748A")), 1));
@@ -3999,6 +4003,72 @@ private:
             p.drawEllipse(QPointF(0, 0), 1.5, 1.5);
             p.drawEllipse(QPointF(6, 0), 1.5, 1.5);
             break;
+        }
+        p.restore();
+    }
+
+    // Logic Pro X track-header controls: small graphite keys with letters
+    // (M blue, S yellow when on) and a borderless instrument icon. The hit
+    // rectangles are unchanged; only the drawing is more compact.
+    static void drawLogicButton(QPainter &p, const QRect &r, TrackControl control,
+                                bool active, int program) {
+        p.save();
+        p.setRenderHint(QPainter::Antialiasing);
+        if (control == TrackControl::Instrument) {
+            p.setPen(QPen(QColor(30, 30, 32), 1));
+            p.setBrush(QColor(72, 72, 76));
+            p.drawRoundedRect(QRectF(r).adjusted(3, 3, -3, -3), 7, 7);
+            p.setPen(QPen(QColor(236, 236, 238), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            p.setBrush(Qt::NoBrush);
+            p.translate(r.center());
+            p.save();
+            p.translate(-2, -3);
+            p.setBackground(QBrush(QColor(72, 72, 76)));
+            xiv::drawTrackInstrumentIcon(p, program);
+            p.restore();
+            p.restore();
+            return;
+        }
+        const QRectF b = QRectF(r).adjusted(3, 3, -3, -3);
+        QColor top(98, 98, 102), bottom(76, 76, 80), text(232, 232, 234);
+        if (active && control == TrackControl::Mute) { top = QColor(92, 160, 247); bottom = QColor(59, 125, 221); text = Qt::white; }
+        if (active && control == TrackControl::Solo) { top = QColor(250, 214, 92); bottom = QColor(232, 186, 48); text = QColor(40, 32, 8); }
+        if (!active && control == TrackControl::Visibility) { top = QColor(66, 66, 70); bottom = QColor(56, 56, 60); text = QColor(140, 140, 146); }
+        QLinearGradient g(b.topLeft(), b.bottomLeft());
+        g.setColorAt(0, top);
+        g.setColorAt(1, bottom);
+        p.setPen(QPen(QColor(28, 28, 30), 1));
+        p.setBrush(g);
+        p.drawRoundedRect(b, 3.5, 3.5);
+        p.setPen(QPen(text, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+        QFont f(QStringLiteral("Segoe UI"));
+        f.setPixelSize(12);
+        f.setBold(true);
+        p.setFont(f);
+        switch (control) {
+        case TrackControl::Mute: p.drawText(b, Qt::AlignCenter, QStringLiteral("M")); break;
+        case TrackControl::Solo: p.drawText(b, Qt::AlignCenter, QStringLiteral("S")); break;
+        case TrackControl::Visibility: {
+            p.translate(b.center());
+            QPainterPath eye;
+            eye.moveTo(-7, 0);
+            eye.quadTo(0, -8, 7, 0);
+            eye.quadTo(0, 8, -7, 0);
+            p.drawPath(eye);
+            p.drawEllipse(QPointF(0, 0), 2, 2);
+            if (!active) p.drawLine(QPointF(-6, 5), QPointF(6, -5));
+            break;
+        }
+        case TrackControl::More:
+            p.translate(b.center());
+            p.setBrush(text);
+            p.setPen(Qt::NoPen);
+            p.drawEllipse(QPointF(-5, 0), 1.4, 1.4);
+            p.drawEllipse(QPointF(0, 0), 1.4, 1.4);
+            p.drawEllipse(QPointF(5, 0), 1.4, 1.4);
+            break;
+        default: break;
         }
         p.restore();
     }

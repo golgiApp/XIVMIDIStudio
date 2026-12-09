@@ -66,6 +66,12 @@ namespace ThemePalettes {
      */
     QString getLogicStyleSheet();
 
+    /**
+     * \brief Extra Logic rules appended to a workspace panel's own stylesheet,
+     * keyed by the panel's objectName (empty when the panel has none).
+     */
+    QString getLogicWidgetStyleSheet(const QString &objectName);
+
 }
 
 #endif // THEMEPALETTES_H_

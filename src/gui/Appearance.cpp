@@ -1211,7 +1211,9 @@ static void skinWidgetStyleSheet(QWidget *w, bool force) {
         if (current.isEmpty()) return;
         original = current;  // set (or replaced) by application code
     }
-    const QString skinned = Appearance::skinStyleSheet(original);
+    QString skinned = Appearance::skinStyleSheet(original);
+    if (Appearance::applicationTheme() == Appearance::ThemeLogic)
+        skinned += ThemePalettes::getLogicWidgetStyleSheet(w->objectName());
     w->setProperty("xivSkinOriginal", original);
     w->setProperty("xivSkinApplied", skinned);
     if (skinned != current) w->setStyleSheet(skinned);
