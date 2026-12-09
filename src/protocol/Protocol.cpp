@@ -45,6 +45,7 @@ void Protocol::undo(bool emitChanged) {
         // Take last undoStep from the Stack
         ProtocolStep *step = _undoSteps->last();
         _undoSteps->removeLast();
+        _lastActionTrackFlagsOnly = step->onlyChangesTrackFlags();
 
         // release it and copy it to the redo Stack
         ProtocolStep *redoAction = step->releaseStep();
@@ -67,6 +68,7 @@ void Protocol::redo(bool emitChanged) {
         // Take last redoSteo from the Stack
         ProtocolStep *step = _redoSteps->last();
         _redoSteps->removeLast();
+        _lastActionTrackFlagsOnly = step->onlyChangesTrackFlags();
 
         // release it and copy it to the undoStack
         ProtocolStep *undoAction = step->releaseStep();
@@ -97,6 +99,7 @@ void Protocol::startNewAction(QString description, QImage *img) {
 }
 
 void Protocol::endAction() {
+    _lastActionTrackFlagsOnly = _currentStep && _currentStep->onlyChangesTrackFlags();
     // only create the Step when it exists and its size is bigger 0
     if (_currentStep && _currentStep->items() > 0) {
         _undoSteps->append(_currentStep);
@@ -140,6 +143,8 @@ void Protocol::goTo(ProtocolStep *toGo) {
             redo(false);
         }
     }
+    // A jump can cross any number of steps; always rebuild after it.
+    _lastActionTrackFlagsOnly = false;
 
     emit protocolChanged();
     emit actionFinished();

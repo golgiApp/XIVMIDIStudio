@@ -127,6 +127,15 @@ public:
 		 */
     void addEmptyAction(QString name);
 
+    /**
+     * \brief True when the action that last finished (including undo and
+     * redo) only changed track mute or hidden flags.
+     *
+     * Listeners of actionFinished() use this to skip expensive rebuilds:
+     * the player reads mute state live, so nothing needs rescheduling.
+     */
+    bool lastActionOnlyChangedTrackFlags() const { return _lastActionTrackFlagsOnly; }
+
 signals:
     /**
 		 * \brief This Signal will be emitted when there has been an undo/redo
@@ -146,6 +155,8 @@ private:
     /**
 		 * \brief The two Stacks containing undo/redo Steps.
 		 */
+    bool _lastActionTrackFlagsOnly = false;
+
     QList<ProtocolStep *> *_undoSteps, *_redoSteps;
 
     /**

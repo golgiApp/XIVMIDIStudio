@@ -624,7 +624,11 @@ int MidiEvent::line() {
 void MidiEvent::draw(QPainter *p, QColor c) {
     p->setPen(Appearance::borderColor());
     p->setBrush(c);
-    p->drawRoundedRect(x(), y(), width(), height(), 1, 1);
+    // Square, whole-pixel note edges in every skin.
+    const bool antialiased = p->testRenderHint(QPainter::Antialiasing);
+    p->setRenderHint(QPainter::Antialiasing, false);
+    p->drawRect(x(), y(), width(), height());
+    p->setRenderHint(QPainter::Antialiasing, antialiased);
 }
 
 ProtocolEntry *MidiEvent::copy() {

@@ -128,7 +128,7 @@ Appearance::ApplicationTheme Appearance::_applicationTheme = Appearance::ThemeLo
 bool Appearance::_smoothPlaybackScrolling = false;
 bool Appearance::_accentKeyHighlight = true;
 
-QString Appearance::_applicationStyle = "windowsvista";
+QString Appearance::_applicationStyle = "windows11";
 int Appearance::_toolbarIconSize = 20;
 bool Appearance::_ignoreSystemScaling = false;
 bool Appearance::_ignoreFontScaling = false;
@@ -147,7 +147,8 @@ bool Appearance::_skipSettingsSave = false;
 
 void Appearance::init(QSettings *settings) {
     // CRITICAL: Load application style FIRST before creating any colors
-    _opacity = settings->value("appearance_opacity", 100).toInt();
+    // Event opacity is no longer a setting: events are always fully opaque.
+    _opacity = 100;
     _strip = static_cast<Appearance::stripStyle>(settings->value("strip_style", Appearance::onSharp).toInt());
     _showRangeLines = settings->value("show_range_lines", false).toBool();
     _showProgramChangeMarkers = settings->value("show_program_change_markers", false).toBool();
@@ -173,20 +174,9 @@ void Appearance::init(QSettings *settings) {
     _smoothPlaybackScrolling = settings->value("rendering/smooth_playback_scroll", false).toBool();
     _accentKeyHighlight = settings->value("accent_key_highlight", false).toBool();
 
-    // Set default style with fallback
-    QString defaultStyle = "windowsvista";
-    QStringList availableStyles = QStyleFactory::keys();
-    if (!availableStyles.contains(defaultStyle, Qt::CaseInsensitive)) {
-        // Fallback order: windows -> fusion -> first available
-        if (availableStyles.contains("windows", Qt::CaseInsensitive)) {
-            defaultStyle = "windows";
-        } else if (availableStyles.contains("fusion", Qt::CaseInsensitive)) {
-            defaultStyle = "fusion";
-        } else if (!availableStyles.isEmpty()) {
-            defaultStyle = availableStyles.first();
-        }
-    }
-    _applicationStyle = settings->value("application_style", defaultStyle).toString();
+    // The application style is fixed to Windows 11 and is not a user setting.
+    // Builds whose Qt has no windows11 style (non-Windows, Qt < 6.7) use Fusion.
+    _applicationStyle = fixedApplicationStyle();
     _toolbarIconSize = settings->value("toolbar_icon_size", 20).toInt();
     _ignoreSystemScaling = settings->value("ignore_system_scaling", false).toBool();
     _ignoreFontScaling = settings->value("ignore_font_scaling", false).toBool();
@@ -339,7 +329,6 @@ void Appearance::writeSettings(QSettings *settings) {
             write("track_color_" + QString::number(track), settings, color);
         }
     }
-    settings->setValue("appearance_opacity", _opacity);
     settings->setValue("strip_style", _strip);
     settings->setValue("show_range_lines", _showRangeLines);
     settings->setValue("show_program_change_markers", _showProgramChangeMarkers);
@@ -352,7 +341,6 @@ void Appearance::writeSettings(QSettings *settings) {
     settings->setValue("app_icon_palette", _appIconId);
     settings->setValue("rendering/smooth_playback_scroll", _smoothPlaybackScrolling);
     settings->setValue("accent_key_highlight", _accentKeyHighlight);
-    settings->setValue("application_style", _applicationStyle);
     settings->setValue("toolbar_icon_size", _toolbarIconSize);
     settings->setValue("ignore_system_scaling", _ignoreSystemScaling);
     settings->setValue("ignore_font_scaling", _ignoreFontScaling);
@@ -1146,6 +1134,13 @@ void Appearance::setToolbarEnabledActions(const QStringList &enabled) {
     save();
 }
 
+QString Appearance::fixedApplicationStyle() {
+    const QStringList styles = QStyleFactory::keys();
+    for (const QString &style : {QStringLiteral("windows11"), QStringLiteral("fusion")})
+        if (styles.contains(style, Qt::CaseInsensitive)) return style;
+    return styles.isEmpty() ? QStringLiteral("fusion") : styles.first();
+}
+
 QStringList Appearance::availableStyles() {
     // Only return QWidget styles that actually work with QApplication::setStyle()
     // Qt Quick Controls styles (Material, Universal, FluentWinUI3, etc.) don't work with QWidget applications
@@ -1313,10 +1308,6 @@ void Appearance::applyStyle() {
                _applicationTheme == ThemeMaterialDark || _applicationTheme == ThemeNord ||
                _applicationTheme == ThemeLogic) {
         desiredScheme = Qt::ColorScheme::Dark;
-    }
-    // WindowsVista style does not support dark mode — always force Light.
-    if (_applicationStyle.compare("windowsvista", Qt::CaseInsensitive) == 0) {
-        desiredScheme = Qt::ColorScheme::Light;
     }
     if (desiredScheme != s_lastSetScheme) {
         s_lastSetScheme = desiredScheme;

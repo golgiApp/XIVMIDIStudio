@@ -492,6 +492,13 @@ public:
             connect(file->protocol(), &Protocol::actionFinished, this,
                     [this, file]() {
                         if (_file != file) return;
+                        // Mute/hide (and their undo) change no events or regions, and
+                        // the player reads mute live. Rebuilding here re-rendered the
+                        // whole playback schedule and froze the UI during playback.
+                        if (file->protocol()->lastActionOnlyChangedTrackFlags()) {
+                            update();
+                            return;
+                        }
                         bool refreshSelection = _regionHistoryRefreshPending;
                         _regionHistoryRefreshPending = false;
                         _file->calcMaxTime();
@@ -503,8 +510,9 @@ public:
                         if (refreshSelection && regionViewChanged) regionViewChanged();
                         if (pendingNoteSelection) { auto restore = std::move(pendingNoteSelection); pendingNoteSelection = {}; restore(); }
                     });
-            connect(file, &MidiFile::trackChanged, this,
-                    [this]() { rebuildPreview(); });
+            // trackChanged only reports name, mute and hidden changes, none of
+            // which affect the preview notes or the playback schedule.
+            connect(file, &MidiFile::trackChanged, this, QOverload<>::of(&QWidget::update));
         }
         rebuildPreview();
         _lastSavedRegionChannels = assignedTrackChannels();
@@ -625,6 +633,8 @@ public:
     // Scroll only when necessary so the cursor stays visible across all lanes.
     void setPlayheadMs(int ms) {
         if (!_file) return;
+        const int previousX = _playheadMs >= 0 ? xForMs(_playheadMs) : -1;
+        const int previousOrigin = _originMs;
         _playheadMs = std::max(0, ms);
         if (positionChanged) positionChanged(_playheadMs);
         const int timelineWidth = width() - headerWidth;
@@ -641,7 +651,17 @@ public:
                 }
             }
         }
-        update();
+        if (_originMs != previousOrigin || previousX < 0) {
+            update();
+            return;
+        }
+        // Only the old and new playhead strips change during playback;
+        // repainting the whole arrangement every tick made playback sluggish.
+        constexpr int strip = 12; // playhead outline, ruler marker and lane dots
+        const int x = xForMs(_playheadMs);
+        if (x == previousX) return;
+        update(QRect(previousX - strip, 0, 2 * strip + 1, height()));
+        update(QRect(x - strip, 0, 2 * strip + 1, height()));
     }
 
     // A transport seek should move the playhead without auto-panning.
@@ -654,6 +674,7 @@ public:
 
     void rebuildPreview() {
         if (_trackLayoutEditing) return;
+        TempoMapScope tempoScope(_file);
         if (_regionHistoryRefreshPending && _file && *_file->tracks() != _regionTracks)
             return;
         _preview.clear();
@@ -896,6 +917,8 @@ protected:
     }
 
     void paintEvent(QPaintEvent *event) override {
+        // Every note and grid line converts ticks to ms; share one tempo map.
+        TempoMapScope tempoScope(_file);
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, false);
         p.fillRect(rect(), Appearance::skin(QColor("#202329")));
@@ -910,6 +933,16 @@ protected:
         const int endMs = _originMs + int(std::max(0, width() - headerWidth) / _scale);
         const int visibleStartTick = std::max(0, _file->tick(_originMs));
         const int endTick = std::max(0, _file->tick(endMs));
+        // A playhead-only repaint covers two thin strips; skip regions and
+        // notes outside the repainted area instead of drawing them clipped.
+        int clipStartTick = visibleStartTick, clipEndTick = endTick;
+        if (event && event->rect().width() < width() - headerWidth) {
+            const auto msAtX = [this](int x) {
+                return _originMs + int(std::max(0, x - headerWidth) / _scale);
+            };
+            clipStartTick = std::max(visibleStartTick, _file->tick(msAtX(event->rect().left() - 4)));
+            clipEndTick = std::min(endTick, _file->tick(msAtX(event->rect().right() + 4)) + 1);
+        }
         // Cache the grid positions once, then draw them after EACH lane's
         // background. Previously the grid was painted here and the opaque
         // lane backgrounds immediately covered it.
@@ -923,7 +956,9 @@ protected:
             if (x >= headerWidth && x <= width())
                 measureMarks.append(qMakePair(x, bar));
             int numerator = 4, denominator = 2;
-            _file->meterAt(barStart, &numerator, &denominator);
+            TimeSignatureEvent *meter = nullptr;
+            _file->meterAt(barStart, &numerator, &denominator, &meter);
+            if (!meter) { numerator = 4; denominator = 2; } // no time signature: 4/4
             const auto grid = xiv::choosePianoRollGrid(barStart, barEnd, tpq, denominator,
                 [this](int t) { return xForMs(_file->msOfTick(t)); }, _gridMode);
             for (int n = 1; grid.division && n < 10000; ++n) {
@@ -931,6 +966,14 @@ protected:
                 if (t >= barEnd) break;
                 const int gx = xForMs(_file->msOfTick(t));
                 if (gx >= headerWidth && gx <= width()) subBeatGridXs.append(gx);
+            }
+            // Beat lines sit between the bar lines and the finer grid.
+            const int beatTicks = std::max(1, (4 * tpq) >> std::clamp(denominator, 0, 6));
+            for (int t = barStart + beatTicks; t < barEnd; t += beatTicks) {
+                const int gx = xForMs(_file->msOfTick(t));
+                if (gx < headerWidth) continue;
+                if (gx > width()) break;
+                beatGridXs.append(gx);
             }
             if (barEnd <= barStart) break;
             bar = _file->measure(barEnd, &barStart, &barEnd);
@@ -1017,7 +1060,7 @@ protected:
             // from the same region schedule as playback and arranged export.
             for (const auto &region : _regions.regions()) {
                 if (region.trackIndex != i) continue;
-                if (region.endTick() < visibleStartTick || region.startTick > endTick) continue;
+                if (region.endTick() < clipStartTick || region.startTick > clipEndTick) continue;
                 const int x0 = std::max(headerWidth + 3,
                     xForMs(_file->msOfTick(region.startTick)));
                 const int x1 = std::min(width() - 2,
@@ -1044,7 +1087,8 @@ protected:
                     accent.getHsl(&rh, &rs, &rl, &ra);
                     if (rh >= 0) accent.setHsl(rh, std::clamp(rs, 150, 225), std::clamp(rl, 100, 132));
                     regionFill = selectedRegion ? accent.lighter(118) : accent;
-                    regionFill.setAlpha(255);
+                    // Slightly see-through so the lane grid shows through the region.
+                    regionFill.setAlpha(selectedRegion ? 165 : 135);
                 }
                 p.setBrush(regionFill);
                 p.setPen(QPen(logic ? (selectedRegion ? QColor(Qt::white) : accent.darker(170))
@@ -1058,9 +1102,12 @@ protected:
                     p.restore();
                 } else {
                     p.fillRect(regionRect, regionFill);
-                    if (logic)
+                    if (logic) {
+                        QColor nameBar = regionFill.lighter(118);
+                        nameBar.setAlpha(215);
                         p.fillRect(QRect(regionRect.left(), regionRect.top(), regionRect.width(),
-                                         std::min(16, regionRect.height())), regionFill.lighter(118));
+                                         std::min(16, regionRect.height())), nameBar);
+                    }
                     p.setBrush(Qt::NoBrush);
                     p.drawRect(outline);
                 }
@@ -1144,11 +1191,12 @@ protected:
                                     laneHeight - 4));
                 p.setPen(Qt::NoPen);
                 // Logic draws region notes as light marks on the vivid region body.
+                // Notes stay fully opaque on top of the translucent region.
                 const QColor noteMark = Appearance::applicationTheme() == Appearance::ThemeLogic
-                                            ? QColor(255, 255, 255, 225) : previewAccent.lighter(145);
+                                            ? QColor(255, 255, 255) : previewAccent.lighter(145);
                 p.setBrush(noteMark);
                 for (const auto &note : renderedNotes) {
-                    if (note.endTick < visibleStartTick || note.startTick > endTick) continue;
+                    if (note.endTick < clipStartTick || note.startTick > clipEndTick) continue;
                     const int sx = std::max(headerWidth + 4,
                         xForMs(_file->msOfTick(note.startTick)));
                     const int ex = std::min(width() - 3,
@@ -1327,7 +1375,7 @@ protected:
                        p.fontMetrics().elidedText(hint, Qt::ElideRight, std::max(0, hintRect.width() - 8)));
             p.restore();
         }
-        drawRuler(p, measureMarks, x);
+        drawRuler(p, measureMarks, x, beatGridXs, subBeatGridXs);
     }
 
     void contextMenuEvent(QContextMenuEvent *e) override {
@@ -2820,7 +2868,8 @@ private:
 
     bool isLaneY(int y) const { return y >= _rulerTop + rulerHeight(); }
 
-    void drawRuler(QPainter &p, const QVector<QPair<int, int>> &marks, int playheadX) const {
+    void drawRuler(QPainter &p, const QVector<QPair<int, int>> &marks, int playheadX,
+                   const QVector<int> &beatXs = {}, const QVector<int> &subBeatXs = {}) const {
         p.save();
         p.translate(0, _rulerTop);
         p.setClipRect(QRect(0, 0, width(), rulerHeight()));
@@ -2864,9 +2913,21 @@ private:
         if (!_file)
             p.drawText(QRect(headerWidth + 12, 0, width() - headerWidth - 12, rulerHeight()),
                        Qt::AlignVCenter, tr("Open a MIDI file"));
+        // Logic-style ruler in every skin: a bar number beside a full-height
+        // bar tick, medium beat ticks and short grid ticks along the bottom.
+        {
+            const int base = measureRulerHeight - 1;
+            p.setPen(Appearance::skin(QColor("#5E6673")));
+            for (int x : subBeatXs) p.drawLine(x, base - 4, x, base);
+            p.setPen(Appearance::skin(QColor("#8A93A1")));
+            for (int x : beatXs) p.drawLine(x, base - 8, x, base);
+            p.setPen(Appearance::skin(QColor("#AEB6C2")));
+            for (const auto &mark : marks) p.drawLine(mark.first, cycleStripHeight + 2, mark.first, base);
+        }
+        p.setPen(Appearance::skin(QColor("#C4CCD9")));
         for (const auto &mark : marks)
-            p.drawText(QRect(mark.first + 7, cycleStripHeight, width() - mark.first - 7,
-                             measureRulerHeight - cycleStripHeight),
+            p.drawText(QRect(mark.first + 5, cycleStripHeight, width() - mark.first - 5,
+                             measureRulerHeight - cycleStripHeight - 10),
                        Qt::AlignLeft | Qt::AlignVCenter, QString::number(mark.second));
         if (_file && _showGlobalTracks) {
             drawMeterAndTempo(p);
@@ -3969,7 +4030,8 @@ private:
         switch (control) {
         case TrackControl::Instrument:
             p.save();
-            p.translate(-2, -3);
+            // Centre the glyph in the space left of the dropdown chevron.
+            p.translate(QPointF(-2, -3) + xiv::trackInstrumentIconOffset(program));
             p.setBackground(QBrush(Appearance::skin(QColor("#344252"))));
             xiv::drawTrackInstrumentIcon(p, program);
             p.restore();
@@ -4022,7 +4084,8 @@ private:
             p.setBrush(Qt::NoBrush);
             p.translate(r.center());
             p.save();
-            p.translate(-2, -3);
+            // Centre each glyph by its visible extent, not its drawing origin.
+            p.translate(xiv::trackInstrumentIconOffset(program));
             p.setBackground(QBrush(QColor(72, 72, 76)));
             xiv::drawTrackInstrumentIcon(p, program);
             p.restore();

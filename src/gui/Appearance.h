@@ -284,6 +284,12 @@ public:
      */
     static QStringList availableStyles();
 
+    /**
+     * \brief The application style that is always used: windows11 where Qt
+     * provides it, otherwise Fusion. Users cannot change it.
+     */
+    static QString fixedApplicationStyle();
+
     // === Toolbar Layout Options ===
 
     /**

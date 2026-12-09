@@ -36,6 +36,7 @@
 #include "../MidiEvent/ProgChangeEvent.h"
 #include "../MidiEvent/PitchBendEvent.h"
 #include "../MidiEvent/TempoChangeEvent.h"
+#include <vector>
 #include "../MidiEvent/TextEvent.h"
 #include "../MidiEvent/TimeSignatureEvent.h"
 #include "../MidiEvent/UnknownEvent.h"
@@ -597,10 +598,68 @@ int MidiFile::timeMS(int midiTime) {
     return msOfTick(midiTime);
 }
 
+namespace {
+struct TempoScopeCache {
+    MidiFile *file = nullptr;
+    QList<MidiEvent *> events;
+    // One entry per tempo change: its tick, the ms at which it starts and
+    // its ms per tick. Accumulated exactly as the linear scans below do.
+    std::vector<int> ticks;
+    std::vector<double> ms;
+    std::vector<double> msPerTick;
+};
+thread_local TempoScopeCache t_tempoScope;
+}
+
+TempoMapScope::TempoMapScope(MidiFile *file) {
+    // Nested scopes share the outermost one.
+    if (!file || t_tempoScope.file) return;
+    t_tempoScope.events = getSortedEvents(file->channels[17]->eventMap());
+    t_tempoScope.ticks.clear();
+    t_tempoScope.ms.clear();
+    t_tempoScope.msPerTick.clear();
+    double time = 0;
+    for (MidiEvent *event : t_tempoScope.events) {
+        auto *tempo = dynamic_cast<TempoChangeEvent *>(event);
+        if (!tempo) continue;
+        if (!t_tempoScope.ticks.empty())
+            time += t_tempoScope.msPerTick.back() * (tempo->midiTime() - t_tempoScope.ticks.back());
+        t_tempoScope.ticks.push_back(tempo->midiTime());
+        t_tempoScope.ms.push_back(time);
+        t_tempoScope.msPerTick.push_back(tempo->msPerTick());
+    }
+    t_tempoScope.file = file;
+    _owner = true;
+}
+
+TempoMapScope::~TempoMapScope() {
+    if (!_owner) return;
+    t_tempoScope.file = nullptr;
+    t_tempoScope.events.clear();
+    t_tempoScope.ticks.clear();
+    t_tempoScope.ms.clear();
+    t_tempoScope.msPerTick.clear();
+}
+
+const QList<MidiEvent *> &MidiFile::sortedTempoEvents(QList<MidiEvent *> &fallback) {
+    if (t_tempoScope.file == this) return t_tempoScope.events;
+    fallback = getSortedEvents(channels[17]->eventMap());
+    return fallback;
+}
+
 int MidiFile::tick(int ms) {
+    if (t_tempoScope.file == this) {
+        const auto &starts = t_tempoScope.ms;
+        if (starts.empty()) return 0;
+        // The first tempo change whose successor starts after ms, else the last.
+        const auto next = std::upper_bound(starts.begin() + 1, starts.end(), double(ms));
+        const size_t k = size_t(next - starts.begin()) - 1;
+        return (ms - starts[k]) / t_tempoScope.msPerTick[k] + t_tempoScope.ticks[k];
+    }
     double time = 0;
 
-    QList<MidiEvent *> events = getSortedEvents(channels[17]->eventMap());
+    QList<MidiEvent *> unscopedEvents;
+    const QList<MidiEvent *> &events = sortedTempoEvents(unscopedEvents);
     TempoChangeEvent *event = 0;
 
     double timeMsNextEvent = 0;
@@ -637,19 +696,27 @@ int MidiFile::tick(int ms) {
 
 int MidiFile::msOfTick(int tick, QList<MidiEvent *> *events, int
                        msOfFirstEventInList) {
-    QList<MidiEvent *> localEvents;
-    if (!events) {
-        localEvents = getSortedEvents(channels[17]->eventMap());
-        events = &localEvents;
+    if (!events && t_tempoScope.file == this) {
+        const auto &ticks = t_tempoScope.ticks;
+        if (ticks.empty()) return 0;
+        // The last tempo change at or before tick; the first one applies before it.
+        size_t k = size_t(std::upper_bound(ticks.begin(), ticks.end(), tick) - ticks.begin());
+        k = k == 0 ? 0 : k - 1;
+        const double timeMs = msOfFirstEventInList + t_tempoScope.ms[k] +
+                              t_tempoScope.msPerTick[k] * (tick - ticks[k]);
+        return (int) timeMs;
     }
+    QList<MidiEvent *> localEvents;
+    const QList<MidiEvent *> *tempo = events;
+    if (!tempo) tempo = &sortedTempoEvents(localEvents);
 
     // timeMs holds the time of the current tick
     double timeMs = 0;
 
     // event is the previous TempoChangeEvent in the list, ev the current
     TempoChangeEvent *event = 0;
-    for (int i = 0; i < events->length(); i++) {
-        TempoChangeEvent *ev = dynamic_cast<TempoChangeEvent *>(events->at(i));
+    for (int i = 0; i < tempo->length(); i++) {
+        TempoChangeEvent *ev = dynamic_cast<TempoChangeEvent *>(tempo->at(i));
         if (!ev) {
             continue;
         }
@@ -1557,6 +1624,7 @@ bool MidiFile::channelMuted(int ch) {
 }
 
 void MidiFile::setRegionLayout(const xiv::MidiRegionModel &layout) {
+    TempoMapScope tempoScope(this);
     // Never mutate the source event maps. Determine which tracks require a
     // rendered note schedule (movement, trimming, or duplication). Previously
     // only moved start positions triggered this, so trimming silently played
@@ -1655,6 +1723,8 @@ void MidiFile::buildRenderedNoteEvents(QMultiMap<int, MidiEvent *> &destination,
 }
 
 void MidiFile::preparePlayerData(int tickFrom) {
+    // Converts every event's tick to ms; share one tempo map.
+    TempoMapScope tempoScope(this);
     playerMap->clear();
     qDeleteAll(_renderedPlaybackEvents);
     _renderedPlaybackEvents.clear();

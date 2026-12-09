@@ -178,6 +178,7 @@
 #include "../midi/ChordDetector.h"
 #include "../support/ExportNaming.h"
 #include "../support/VoiceWarning.h"
+#include "ShortcutConflicts.h"
 #include <QSpinBox>
 
 static QStringList enabledSoundFontPaths() {
@@ -6330,7 +6331,8 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
 
     toolsMB->addMenu(glueMenu);
 
-    QAction *scissorsAction = new ToolButton(new ScissorsTool(), QKeySequence(QKeyCombination(Qt::CTRL, Qt::Key_X)), toolsMB);
+    // Ctrl+X is Cut (Cut Selected Notes), as in every DAW; Scissors has no default key.
+    QAction *scissorsAction = new ToolButton(new ScissorsTool(), QKeySequence(), toolsMB);
     _defaultShortcuts["scissors"] = QList<QKeySequence>() << scissorsAction->shortcut();
     toolsMB->addAction(scissorsAction);
     _actionMap["scissors"] = scissorsAction;
@@ -7225,6 +7227,15 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
     arrangementBinding(QStringLiteral("xiv_note_cut"), tr("Cut Selected Notes"), QKeySequence(QKeySequence::Cut));
     arrangementBinding(QStringLiteral("xiv_note_legato"), tr("Force Legato"), QKeySequence());
     arrangementBinding(QStringLiteral("xiv_note_overlaps"), tr("Remove Overlaps (8 Ticks)"), QKeySequence());
+
+    // The shipped defaults must never conflict with each other. Arrangement
+    // commands have their own focus scope, as in the Keybinds settings check.
+    const auto defaultConflicts = xiv::shortcutConflicts(_defaultShortcuts,
+        {QStringLiteral("xiv_split_regions"), QStringLiteral("xiv_join_regions"),
+         QStringLiteral("xiv_arrangement_delete")});
+    for (auto it = defaultConflicts.constBegin(); it != defaultConflicts.constEnd(); ++it)
+        qWarning("Default shortcut %s is assigned to: %s", qPrintable(it.key()),
+                 qPrintable(it.value().join(QStringLiteral(", "))));
 
     // Apply any stored custom shortcuts from settings after defining defaults
     applyStoredShortcuts();
@@ -8242,6 +8253,14 @@ QList<ToolbarActionInfo> MainWindow::getDefaultActionsForPlaceholder() {
 
 void MainWindow::applyStoredShortcuts() {
     if (!_settings) return;
+    // 0.4.4 shipped Scissors on Ctrl+X, clashing with Cut Selected Notes.
+    // Resetting a row stores its default, so drop that stored copy once.
+    if (!_settings->value("shortcut_migrations/scissors_ctrl_x", false).toBool()) {
+        const QStringList stored = _settings->value("shortcuts/scissors").toStringList();
+        if (stored.size() == 1 && QKeySequence::fromString(stored.first()) == QKeySequence(QStringLiteral("Ctrl+X")))
+            _settings->remove("shortcuts/scissors");
+        _settings->setValue("shortcut_migrations/scissors_ctrl_x", true);
+    }
     _settings->beginGroup("shortcuts");
     for (auto it = _actionMap.constBegin(); it != _actionMap.constEnd(); ++it) {
         const QString &id = it.key();

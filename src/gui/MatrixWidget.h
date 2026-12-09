@@ -265,9 +265,14 @@ public:
      * \param width Width in pixels for the piano key area
      */
     void setLineNameWidth(int width) {
-        lineNameWidth = width;
+        // Without the drum map the gutter is just the keyboard, at a fixed,
+        // realistic key length. Only the drum-name gutter is resizable.
+        lineNameWidth = _showGMDrumLabels ? width : pianoKeyboardWidth;
         update();
     }
+
+    /** \brief Width of the keyboard gutter when the GM drum map is off. */
+    static constexpr int pianoKeyboardWidth = 110;
 
     /**
      * \brief Gets the current line name area width.

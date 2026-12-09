@@ -4,6 +4,18 @@ Rudimentary changelog of new features & fixes between recent versions.
 A more complete summary of all noteworthly changes can be found on the releases page.
 https://github.com/golgiApp/XIVMIDIStudio/releases
 
+## [Unreleased]
+
+- Fix the app freezing for a moment when a track is muted, soloed or hidden during playback: those clicks no longer rebuild the whole playback schedule.
+- Make playback, pressing Play and editing feel snappier: tick/time conversions share one tempo map while drawing and scheduling, and the Arrangement repaints only the playhead strip during playback.
+- Ctrl+X is Cut Selected Notes, as in other DAWs; Scissors no longer ships with a conflicting Ctrl+X. Installs that stored the old pair are repaired once.
+- Always use the Windows 11 application style (Fusion where it is unavailable); the Application Style and Event Opacity options are removed.
+- Logic skin: regions are slightly see-through so the track grid shows, notes inside them stay solid, beat lines are drawn, and menus/disabled text are easier to read.
+- Piano Roll notes have perfectly straight, square edges.
+- Logic-style ruler ticks (bar, beat and grid) in the Arrangement and Piano Roll, in every skin.
+- Centre the track instrument icons in their buttons.
+- Piano keys keep a fixed length when the GM drum map is off.
+
 ## [0.4.4] - 2026-12-09
 
 - Add the **Logic** skin, modeled on Logic Pro X, as the default: graphite panels and gradient buttons with Logic-blue highlights, solid track-coloured regions with light note marks, M/S keys on track headers, green master volume and blue zoom strips, green Play / red Record while active, and a Piano Roll with rounded track-coloured notes and rows striped by key colour. The previous UI remains as **Classic** under Settings > Appearance > Skin and the choice persists; every install switches to Logic once (earlier builds force-saved the old theme, which survives an uninstall).

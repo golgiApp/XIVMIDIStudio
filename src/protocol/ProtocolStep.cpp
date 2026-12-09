@@ -21,6 +21,7 @@
 #include <QImage>
 
 #include "ProtocolItem.h"
+#include "../midi/MidiTrack.h"
 
 ProtocolStep::ProtocolStep(QString description, QImage *img) {
     _stepDescription = description;
@@ -60,4 +61,19 @@ QString ProtocolStep::description() {
 
 QImage *ProtocolStep::image() {
     return _image;
+}
+
+bool ProtocolStep::onlyChangesTrackFlags() const {
+    if (_itemStack->isEmpty()) return false;
+    for (ProtocolItem *item : *_itemStack) {
+        auto *before = dynamic_cast<MidiTrack *>(item->oldObject());
+        auto *live = dynamic_cast<MidiTrack *>(item->newObject());
+        if (!before || !live) return false;
+        // Mute and hidden live outside the event data; anything else does not.
+        if (before->number() != live->number() ||
+            before->assignedChannel() != live->assignedChannel() ||
+            before->nameEvent() != live->nameEvent())
+            return false;
+    }
+    return true;
 }

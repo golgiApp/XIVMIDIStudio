@@ -1,6 +1,9 @@
 #ifndef XIV_TRACK_INSTRUMENT_ICON_H
 #define XIV_TRACK_INSTRUMENT_ICON_H
 
+#include <algorithm>
+#include <QHash>
+#include <QImage>
 #include <QPainter>
 #include <QPainterPath>
 
@@ -323,6 +326,40 @@ inline void drawTrackInstrumentIcon(QPainter &p, int program) {
         p.drawLine(QPointF(0, -13), QPointF(9, -8));
         break;
     }
+}
+
+// Offset that moves a glyph's visible ink to the origin. The glyphs are drawn
+// by hand around (0, 0) but their real extents differ (a harp leans left, a
+// guitar carries a numeral badge), so each is measured once from a rendering
+// and cached per program.
+inline QPointF trackInstrumentIconOffset(int program) {
+    static QHash<int, QPointF> cache;
+    const auto cached = cache.constFind(program);
+    if (cached != cache.constEnd()) return cached.value();
+    constexpr int size = 96;
+    QImage image(size, size, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    {
+        QPainter q(&image);
+        q.setRenderHint(QPainter::Antialiasing);
+        q.setPen(QPen(Qt::white, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        q.translate(size / 2, size / 2);
+        drawTrackInstrumentIcon(q, program);
+    }
+    int left = size, top = size, right = -1, bottom = -1;
+    for (int y = 0; y < size; ++y) {
+        const auto *row = reinterpret_cast<const QRgb *>(image.constScanLine(y));
+        for (int x = 0; x < size; ++x) {
+            if (qAlpha(row[x]) < 64) continue;
+            left = std::min(left, x); right = std::max(right, x);
+            top = std::min(top, y); bottom = std::max(bottom, y);
+        }
+    }
+    QPointF offset;
+    if (right >= left && bottom >= top)
+        offset = QPointF(size / 2.0 - (left + right + 1) / 2.0, size / 2.0 - (top + bottom + 1) / 2.0);
+    cache.insert(program, offset);
+    return offset;
 }
 
 } // namespace xiv

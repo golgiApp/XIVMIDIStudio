@@ -633,6 +633,30 @@ private:
     QList<MidiTrack *> *_tracks;
     std::atomic<MidiTrack *> _soloTrack{nullptr};
     QMap<MidiFile *, QMap<MidiTrack *, MidiTrack *> > pasteTracks;
+
+    friend class TempoMapScope;
+    /** \brief Sorted tempo events, from the calling thread's active TempoMapScope if any. */
+    const QList<MidiEvent *> &sortedTempoEvents(QList<MidiEvent *> &fallback);
+};
+
+/**
+ * \brief Caches a file's sorted tempo map on the current thread while alive.
+ *
+ * Tick/ms conversions otherwise rebuild and sort the tempo list on every
+ * call. Code that converts many positions in one go (painting, preview and
+ * playback-schedule rebuilds) opens a scope so they share one copy. The
+ * tempo map must not change while a scope is open. The cache is per thread,
+ * so the player thread is never affected by a GUI-thread scope.
+ */
+class TempoMapScope {
+public:
+    explicit TempoMapScope(MidiFile *file);
+    ~TempoMapScope();
+    TempoMapScope(const TempoMapScope &) = delete;
+    TempoMapScope &operator=(const TempoMapScope &) = delete;
+
+private:
+    bool _owner = false;
 };
 
 #endif // MIDIFILE_H_

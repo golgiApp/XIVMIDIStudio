@@ -58,6 +58,12 @@ public:
      */
     ProtocolItem *release();
 
+    /** \brief The saved copy of the object's earlier state. */
+    ProtocolEntry *oldObject() const { return _oldObject; }
+
+    /** \brief The live object this item changed. */
+    ProtocolEntry *newObject() const { return _newObject; }
+
 private:
     /** \brief The old and new states of the object */
     ProtocolEntry *_oldObject, *_newObject;

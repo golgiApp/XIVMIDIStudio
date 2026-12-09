@@ -112,7 +112,7 @@ MatrixWidget::MatrixWidget(QSettings *settings, QWidget *parent)
     scaleY = 1;
     _showMidiEventLanes = _settings->value("xiv/show_midi_event_lanes", false).toBool();
     _showGMDrumLabels = _settings->value("ffxiv/gm_drum_labels", false).toBool();
-    lineNameWidth = _showGMDrumLabels ? 242 : 110;
+    lineNameWidth = _showGMDrumLabels ? 242 : pianoKeyboardWidth;
     timeHeight = 50;
     currentTempoEvents = new QList<MidiEvent *>;
     currentTimeSignatureEvents = new QList<TimeSignatureEvent *>;
@@ -157,7 +157,7 @@ MatrixWidget::MatrixWidget(QSettings *settings, QWidget *parent)
 void MatrixWidget::setGMDrumLabelsVisible(bool show) {
     if (_showGMDrumLabels == show) return;
     _showGMDrumLabels = show;
-    lineNameWidth = show ? 242 : 110;
+    lineNameWidth = show ? 242 : pianoKeyboardWidth;
     if (file) calcSizes();
     else { registerRelayout(); update(); }
 }
@@ -335,6 +335,8 @@ void MatrixWidget::scrollYChanged(int scrollPositionY) {
 void MatrixWidget::paintEvent(QPaintEvent *event) {
     if (!file)
         return;
+    // Every visible event converts ticks to ms; share one tempo map.
+    TempoMapScope tempoScope(file);
 
     // PERFORMANCE: Update selection caches once per paint cycle to avoid O(N_selection) loops in sub-methods
     _cachedSelection.clear();
@@ -662,12 +664,15 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
 
                 const auto grid = visibleGrid(measureStartTick, tick);
                 QPen oldPen = pixpainter->pen();
+                // Logic-style ruler ticks along the bottom of the ruler, in every skin.
+                QVector<int> rulerGridXs, rulerBeatXs;
                 pixpainter->setPen(QPen(_cachedTimelineGridColor, 1, Qt::DashLine));
                 for (int index = 1, divTick = grid.boundary(index); divTick < tick;
                      divTick = grid.boundary(++index)) {
                     const int xDiv = xPosOfMs(msOfTick(divTick));
                     currentDivs.append(QPair<int, int>(xDiv, divTick));
                     pixpainter->drawLine(xDiv, timeHeight, xDiv, height());
+                    rulerGridXs.append(xDiv);
                 }
                 const int64_t whole = 4LL * file->ticksPerQuarter();
                 pixpainter->setPen(QPen(_cachedMeasureLineColor.darker(135), 1));
@@ -678,8 +683,13 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
                     const int x = xPosOfMs(msOfTick(static_cast<int>(beatTick)));
                     if (x - lastBeatX < 4 || xto - x < 4) continue;
                     pixpainter->drawLine(x, timeHeight, x, height());
+                    rulerBeatXs.append(x);
                     lastBeatX = x;
                 }
+                const int rulerBase = rulerHeight - 1;
+                pixpainter->setPen(QPen(_cachedMeasureTextColor, 1));
+                for (int x : rulerGridXs) pixpainter->drawLine(x, rulerBase - 3, x, rulerBase);
+                for (int x : rulerBeatXs) pixpainter->drawLine(x, rulerBase - 7, x, rulerBase);
                 pixpainter->setPen(oldPen);
             }
         }
@@ -910,24 +920,26 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
             const bool outOfRange = n.pitch < 48 || n.pitch > 84;
             if (outOfRange) accent = Appearance::skin(QColor("#858990"));
             if (Appearance::applicationTheme() == Appearance::ThemeLogic) {
-                // Logic Pro X notes: rounded, vivid track colour, a lighter top
-                // edge, a dark outline, and a white outline when selected.
+                // Logic Pro X notes: square-ended, vivid track colour, a lighter
+                // top edge, a dark outline, and a white outline when selected.
                 if (!outOfRange) {
                     int nh = 0, ns = 0, nl = 0, na = 255;
                     accent.getHsl(&nh, &ns, &nl, &na);
                     if (nh >= 0) accent.setHsl(nh, std::clamp(ns, 150, 225), std::clamp(nl, 100, 132));
                 }
-                const QRectF noteRect(x + 0.5, y + 1.5, std::max(1, ex - x - 1), std::max(2, h - 1));
+                // Whole-pixel rectangles without antialiasing keep the left and
+                // right edges perfectly straight and the corners square.
+                const QRect noteRect(x, y + 1, std::max(1, ex - x), std::max(2, h));
                 painter->save();
-                painter->setRenderHint(QPainter::Antialiasing);
-                painter->setPen(QPen(selected ? QColor(Qt::white) : accent.darker(185), selected ? 2 : 1));
-                painter->setBrush(selected ? accent.lighter(115) : accent);
-                painter->drawRoundedRect(noteRect, 2.5, 2.5);
-                if (h >= 6 && noteRect.width() > 5) {
-                    painter->setPen(QPen(accent.lighter(145), 1));
-                    painter->drawLine(QPointF(noteRect.left() + 2, noteRect.top() + 1.5),
-                                      QPointF(noteRect.right() - 2, noteRect.top() + 1.5));
-                }
+                painter->setRenderHint(QPainter::Antialiasing, false);
+                painter->fillRect(noteRect, selected ? accent.lighter(115) : accent);
+                if (h >= 6 && noteRect.width() > 5)
+                    painter->fillRect(QRect(noteRect.left() + 1, noteRect.top() + 1, noteRect.width() - 2, 1),
+                                      accent.lighter(145));
+                painter->setPen(selected ? QColor(Qt::white) : accent.darker(185));
+                painter->setBrush(Qt::NoBrush);
+                painter->drawRect(noteRect.adjusted(0, 0, -1, -1));
+                if (selected) painter->drawRect(noteRect.adjusted(1, 1, -2, -2));
                 painter->restore();
                 continue;
             }
@@ -2731,7 +2743,7 @@ void MatrixWidget::mouseMoveEvent(QMouseEvent *event) {
         if (pianoWidthChanged) pianoWidthChanged(lineNameWidth);
         event->accept(); return;
     }
-    if (std::abs(event->position().x() - lineNameWidth) <= 4) setCursor(Qt::SplitHCursor);
+    if (_showGMDrumLabels && std::abs(event->position().x() - lineNameWidth) <= 4) setCursor(Qt::SplitHCursor);
     else unsetCursor();
     if (_rulerDragging && (event->buttons() & Qt::LeftButton)) {
         seekTimeRequested(msOfXPos(std::clamp(qRound(event->position().x()),
@@ -3015,7 +3027,8 @@ void MatrixWidget::leaveEvent(QEvent *event) {
 }
 
 void MatrixWidget::mousePressEvent(QMouseEvent *event) {
-    if (event->button() == Qt::LeftButton && std::abs(event->position().x() - lineNameWidth) <= 4) {
+    if (event->button() == Qt::LeftButton && _showGMDrumLabels &&
+        std::abs(event->position().x() - lineNameWidth) <= 4) {
         _resizingPiano = true;
         event->accept();
         return;

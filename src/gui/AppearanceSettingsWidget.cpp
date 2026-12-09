@@ -85,20 +85,13 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
     }
     trackList->setFixedHeight(ROW_HEIGHT * 5);
     trackList->setMinimumHeight(ROW_HEIGHT * 5); // Prevent shrinking below this size
-    // Row 4: Opacity and Reset — wrapped in a widget with minimum height
+    // Row 4: Reset — wrapped in a widget with minimum height
     QWidget *topRowWidget = new QWidget(this);
     topRowWidget->setMinimumHeight(24);
     QHBoxLayout *topRow = new QHBoxLayout(topRowWidget);
     topRow->setContentsMargins(0, 0, 0, 0);
-    QLabel *opacityLabel = new QLabel(tr("Event Opacity"));
-    topRow->addWidget(opacityLabel, 0, Qt::AlignVCenter);
-    QSlider *opacitySlider = new QSlider(Qt::Horizontal, this);
-    opacitySlider->setRange(0, 100);
-    opacitySlider->setValue(Appearance::opacity());
-    connect(opacitySlider, SIGNAL(valueChanged(int)), this, SLOT(opacityChanged(int)));
-    topRow->addWidget(opacitySlider, 1);
-    topRow->addSpacing(20);
-    
+    topRow->addStretch(1);
+
     QPushButton *resetButton = new QPushButton(tr("Reset Colors"), this);
     connect(resetButton, SIGNAL(clicked()), this, SLOT(resetColors()));
     topRow->addWidget(resetButton, 0, Qt::AlignRight);
@@ -119,40 +112,32 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
     styleLayout->setVerticalSpacing(10);
     styleLayout->setContentsMargins(8, 12, 8, 12);
     
-    styleLayout->addWidget(new QLabel(tr("Application Style")), 0, 0);
-    QComboBox *styleCombo = new QComboBox(this);
-    QStringList availableStyles = Appearance::availableStyles();
-    styleCombo->addItems(availableStyles);
-    styleCombo->setCurrentText(Appearance::applicationStyle());
-    connect(styleCombo, SIGNAL(currentTextChanged(QString)), this, SLOT(styleChanged(QString)));
-    styleLayout->addWidget(styleCombo, 0, 1);
-
     // Skin selector: "Logic" (default) or the original "Classic" UI. Both are dark.
-    styleLayout->addWidget(new QLabel(tr("Skin")), 1, 0);
+    styleLayout->addWidget(new QLabel(tr("Skin")), 0, 0);
     _themeCombo = new QComboBox(this);
     _themeCombo->addItem(tr("Logic"), int(Appearance::ThemeLogic));
     _themeCombo->addItem(tr("Classic"), int(Appearance::ThemeMaterialDark));
     int skinIndex = _themeCombo->findData(int(Appearance::applicationTheme()));
     _themeCombo->setCurrentIndex(skinIndex >= 0 ? skinIndex : 0);
     connect(_themeCombo, SIGNAL(currentIndexChanged(int)), this, SLOT(themeChanged(int)));
-    styleLayout->addWidget(_themeCombo, 1, 1);
+    styleLayout->addWidget(_themeCombo, 0, 1);
 
-    styleLayout->addWidget(new QLabel(tr("Color Preset")), 2, 0);
+    styleLayout->addWidget(new QLabel(tr("Color Preset")), 1, 0);
     QComboBox *presetCombo = new QComboBox(this);
     presetCombo->addItems({tr("Default"), tr("Pastel"), tr("Vibrant"), tr("Accessible"),
                            tr("FL Studio Classic"), tr("Ableton Live Muted"), tr("Logic Pro Distinct")});
     presetCombo->setCurrentIndex(static_cast<int>(Appearance::colorPreset()));
     connect(presetCombo, SIGNAL(currentIndexChanged(int)), this, SLOT(colorPresetChanged(int)));
-    styleLayout->addWidget(presetCombo, 2, 1);
+    styleLayout->addWidget(presetCombo, 1, 1);
 
-    styleLayout->addWidget(new QLabel(tr("Strip Style")), 3, 0);
+    styleLayout->addWidget(new QLabel(tr("Strip Style")), 2, 0);
     QComboBox *strip = new QComboBox(this);
     strip->addItems({tr("Highlight by Octaves"), tr("Highlight by Scale"), tr("Highlight by Alternating"), tr("Rainbow Octaves"), tr("Rainbow Octaves Scale"), tr("Rainbow Octaves Alternating")});
     strip->setCurrentIndex(Appearance::strip());
     connect(strip, SIGNAL(currentIndexChanged(int)), this, SLOT(stripStyleChanged(int)));
-    styleLayout->addWidget(strip, 3, 1);
+    styleLayout->addWidget(strip, 2, 1);
 
-    styleLayout->addWidget(new QLabel(tr("Smooth Playback Scrolling")), 4, 0);
+    styleLayout->addWidget(new QLabel(tr("Smooth Playback Scrolling")), 3, 0);
     QHBoxLayout *scrollRowLayout = new QHBoxLayout();
     scrollRowLayout->setContentsMargins(0, 0, 0, 0);
     scrollRowLayout->setSpacing(6);
@@ -173,9 +158,9 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
     connect(_accentKeyHighlightCheckBox, SIGNAL(toggled(bool)), this, SLOT(accentKeyHighlightChanged(bool)));
     scrollRowLayout->addWidget(_accentKeyHighlightCheckBox);
     
-    styleLayout->addLayout(scrollRowLayout, 4, 1);
+    styleLayout->addLayout(scrollRowLayout, 3, 1);
 
-    styleLayout->addWidget(new QLabel(tr("App Icon")), 5, 0);
+    styleLayout->addWidget(new QLabel(tr("App Icon")), 4, 0);
     QComboBox *appIconCombo = new QComboBox(this);
     appIconCombo->setIconSize(QSize(20, 20));
     for (const QString &id : Appearance::appIconIds()) {
@@ -186,7 +171,7 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
     connect(appIconCombo, &QComboBox::currentIndexChanged, this, [appIconCombo](int index) {
         Appearance::setAppIconId(appIconCombo->itemData(index).toString());
     });
-    styleLayout->addWidget(appIconCombo, 5, 1);
+    styleLayout->addWidget(appIconCombo, 4, 1);
     
     bottomGrid->addWidget(styleGroup, 0, 0);
 
@@ -281,19 +266,6 @@ void AppearanceSettingsWidget::colorPresetChanged(int index) {
 }
 
 
-void AppearanceSettingsWidget::opacityChanged(int opacity) {
-    Appearance::setOpacity(opacity);
-    Appearance::save();
-    foreach(NamedColorWidgetItem* item, *_trackItems) {
-        item->colorChanged(*Appearance::trackColor(item->number()));
-    }
-    foreach(NamedColorWidgetItem* item, *_channelItems) {
-        item->colorChanged(*Appearance::channelColor(item->number()));
-    }
-    emit appearanceChanged();
-    update();
-}
-
 void AppearanceSettingsWidget::stripStyleChanged(int strip) {
     Appearance::setStrip(static_cast<Appearance::stripStyle>(strip));
     Appearance::save();
@@ -360,17 +332,6 @@ void AppearanceSettingsWidget::smoothPlaybackScrollingChanged(bool enabled) {
 void AppearanceSettingsWidget::accentKeyHighlightChanged(bool enabled) {
     Appearance::setAccentKeyHighlight(enabled);
     Appearance::save();
-    emit appearanceChanged();
-    update();
-}
-
-void AppearanceSettingsWidget::styleChanged(const QString &style) {
-    Appearance::setApplicationStyle(style);
-    Appearance::save();
-
-    // Force immediate color refresh for all widgets
-    Appearance::forceColorRefresh();
-    refreshColors(); // Also refresh this widget's colors immediately
     emit appearanceChanged();
     update();
 }

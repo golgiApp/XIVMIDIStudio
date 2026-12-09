@@ -95,6 +95,14 @@ public:
      */
     ProtocolStep *releaseStep();
 
+    /**
+     * \brief True when every item only changes a track's mute or hidden flag.
+     *
+     * Such steps leave events, regions and the playback schedule unchanged,
+     * so views can repaint instead of rebuilding.
+     */
+    bool onlyChangesTrackFlags() const;
+
 private:
     /** \brief Human-readable description of this step */
     QString _stepDescription;

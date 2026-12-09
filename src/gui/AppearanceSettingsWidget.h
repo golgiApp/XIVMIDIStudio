@@ -158,12 +158,6 @@ public slots:
     void refreshColors();
 
     /**
-     * \brief Handles opacity changes.
-     * \param opacity The new opacity value
-     */
-    void opacityChanged(int opacity);
-
-    /**
      * \brief Handles color preset changes.
      * \param index The new preset index
      */
@@ -198,12 +192,6 @@ public slots:
     void smoothPlaybackScrollingChanged(bool enabled);
 
     void accentKeyHighlightChanged(bool enabled);
-
-    /**
-     * \brief Handles application style changes.
-     * \param style The new style name
-     */
-    void styleChanged(const QString &style);
 
     /**
      * \brief Handles application theme changes.
