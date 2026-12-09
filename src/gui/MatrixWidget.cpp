@@ -2747,9 +2747,6 @@ void MatrixWidget::mouseMoveEvent(QMouseEvent *event) {
                 const QString trackName = file->tracks()->at(note.trackIndex)->name();
                 hint += tr(" · Track %1").arg(note.trackIndex + 1);
                 if (!trackName.isEmpty()) hint += tr(" (%1)").arg(trackName);
-                hint += tr(" · Ch %1").arg(note.channel + 1);
-                for (std::size_t i = 0; i < xiv::guitarPrograms.size(); ++i)
-                    if (xiv::guitarPrograms[i] == note.program) hint += tr(" · Guitar %1").arg(tr(xiv::guitarNames[i]));
             }
             break;
         }
