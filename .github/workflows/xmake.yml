@@ -290,20 +290,12 @@ jobs:
         run: |
           $binaryCreator = "$env:QTIFW_PATH\binarycreator.exe"
           # binarycreator adds our icon next to QtIFW's stock icon, and Explorer
-          # shows the stock one. Put our icon into a copy of the installer
-          # template first so Install.exe only carries the XMS icon.
-          $templateArgs = @()
-          $base = "$env:QTIFW_PATH\installerbase.exe"
-          if (Test-Path $base) {
-            $template = "$env:RUNNER_TEMP\installerbase.exe"
-            Copy-Item $base $template
-            $rcedit = "$env:RUNNER_TEMP\rcedit-x64.exe"
-            curl.exe -L --fail --retry 3 --retry-delay 5 "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe" -o $rcedit
-            if ($LASTEXITCODE -eq 0) { & $rcedit $template --set-icon .\scripts\packaging\windows\midieditor.ico }
-            if ($LASTEXITCODE -eq 0) { $templateArgs = @("-t", $template) } else { Write-Warning "Could not set the installer template icon; using the stock template." }
-          } else {
-            Write-Warning "installerbase.exe not found next to binarycreator; using the stock template."
-          }
+          # shows the stock one. Build from a copy of the installer template that
+          # only carries the XMS icon.
+          $template = "$env:RUNNER_TEMP\installerbase.exe"
+          Copy-Item "$env:QTIFW_PATH\installerbase.exe" $template
+          & .\scripts\packaging\windows\set-installer-icon.ps1 -Exe $template -Ico .\scripts\packaging\windows\midieditor.ico
+          $templateArgs = @("-t", $template)
           & $binaryCreator --offline-only @templateArgs -c .\scripts\packaging\windows\config.xml -p .\packaging Install.exe
           if ($LASTEXITCODE -ne 0) { throw "binarycreator failed" }
 
