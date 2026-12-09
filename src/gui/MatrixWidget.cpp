@@ -1902,8 +1902,19 @@ std::optional<xiv::MidiRegionModel> MatrixWidget::allTracksGestureDraft(
         if (requested <= entryStart) return std::nullopt;
         int nextId = 1;
         for (const auto &note : notes) nextId = std::max(nextId, note.id + 1);
+        // A new note must carry the same guitar sound as its neighbours. Without
+        // one it is drawn in the track colour instead of the guitar-sound colour
+        // and does not get its own guitar program change at playback.
+        int program = -1;
+        if (region->program < 0) {
+            std::set<int> sounds;
+            for (const auto &existing : notes)
+                if (xiv::isGuitarProgram(existing.program)) sounds.insert(existing.program);
+            program = sounds.size() == 1 ? *sounds.begin()
+                                         : xiv::guitarProgramOrDefault(track->progAtTick(start));
+        }
         notes.push_back({nextId, start + offset, requested + offset,
-                         127 - lineAtY(_allPressPoint.y()), 100, channel});
+                         127 - lineAtY(_allPressPoint.y()), 100, channel, program});
         if (!updated.replaceOwnedNotes(id, std::move(notes))) return std::nullopt;
         addedRegion = id;
         previewIds = {nextId};
