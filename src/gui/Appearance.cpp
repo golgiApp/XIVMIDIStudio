@@ -1640,6 +1640,9 @@ QColor Appearance::pianoBlackKeyActiveColor() {
 }
 
 QColor Appearance::stripHighlightColor() {
+    if (_applicationTheme == ThemeLogic) {
+        return QColor(56, 56, 59); // Logic: white-key rows
+    }
     if (_applicationTheme == ThemeSakura) {
         return skin(QColor(255, 245, 250)); // Alternating subtle pink (Lighter)
     }
@@ -1659,6 +1662,9 @@ QColor Appearance::stripHighlightColor() {
 }
 
 QColor Appearance::stripNormalColor() {
+    if (_applicationTheme == ThemeLogic) {
+        return QColor(44, 44, 47); // Logic: black-key rows
+    }
     if (_applicationTheme == ThemeSakura) {
         return skin(QColor(255, 235, 245)); // Alternating subtle pink (Darker)
     }

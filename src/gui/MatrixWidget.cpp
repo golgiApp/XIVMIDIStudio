@@ -907,7 +907,30 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
                 static const char *colors[] = {"#E87572", "#78BFE8", "#98C66A", "#E5A15D", "#C28BE2"};
                 accent = QColor(colors[index]);
             }
-            if (n.pitch < 48 || n.pitch > 84) accent = Appearance::skin(QColor("#858990"));
+            const bool outOfRange = n.pitch < 48 || n.pitch > 84;
+            if (outOfRange) accent = Appearance::skin(QColor("#858990"));
+            if (Appearance::applicationTheme() == Appearance::ThemeLogic) {
+                // Logic Pro X notes: rounded, vivid track colour, a lighter top
+                // edge, a dark outline, and a white outline when selected.
+                if (!outOfRange) {
+                    int nh = 0, ns = 0, nl = 0, na = 255;
+                    accent.getHsl(&nh, &ns, &nl, &na);
+                    if (nh >= 0) accent.setHsl(nh, std::clamp(ns, 150, 225), std::clamp(nl, 100, 132));
+                }
+                const QRectF noteRect(x + 0.5, y + 1.5, std::max(1, ex - x - 1), std::max(2, h - 1));
+                painter->save();
+                painter->setRenderHint(QPainter::Antialiasing);
+                painter->setPen(QPen(selected ? QColor(Qt::white) : accent.darker(185), selected ? 2 : 1));
+                painter->setBrush(selected ? accent.lighter(115) : accent);
+                painter->drawRoundedRect(noteRect, 2.5, 2.5);
+                if (h >= 6 && noteRect.width() > 5) {
+                    painter->setPen(QPen(accent.lighter(145), 1));
+                    painter->drawLine(QPointF(noteRect.left() + 2, noteRect.top() + 1.5),
+                                      QPointF(noteRect.right() - 2, noteRect.top() + 1.5));
+                }
+                painter->restore();
+                continue;
+            }
             painter->fillRect(QRect(x, y + 1, ex - x, h), accent);
             painter->setPen(selected ? Appearance::skin(QColor("#FFE0A4")) : accent.darker(150));
             painter->drawRect(QRect(x, y + 1, std::max(0, ex - x - 1),
