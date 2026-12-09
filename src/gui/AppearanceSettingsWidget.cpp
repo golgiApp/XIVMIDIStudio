@@ -1,4 +1,5 @@
 #include "AppearanceSettingsWidget.h"
+#include "Ff7WindowColorDialog.h"
 
 #define ROW_HEIGHT 40
 
@@ -9,6 +10,7 @@
 #include <QListWidgetItem>
 #include <QLabel>
 #include <QColorDialog>
+#include <QToolButton>
 #include <QPushButton>
 #include <QList>
 #include <QSlider>
@@ -112,15 +114,40 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
     styleLayout->setVerticalSpacing(10);
     styleLayout->setContentsMargins(8, 12, 8, 12);
     
-    // Skin selector: "Logic" (default) or the original "Classic" UI. Both are dark.
+    // Skin selector: "Logic" (default), the original "Classic" UI, and skins built on Logic.
     styleLayout->addWidget(new QLabel(tr("Skin")), 0, 0);
     _themeCombo = new QComboBox(this);
     _themeCombo->addItem(tr("Logic"), int(Appearance::ThemeLogic));
     _themeCombo->addItem(tr("Classic"), int(Appearance::ThemeMaterialDark));
+    _themeCombo->addItem(tr("Soundtrap"), int(Appearance::ThemeSoundtrap));
+    _themeCombo->addItem(tr("FL Studio"), int(Appearance::ThemeFLStudio));
+    _themeCombo->addItem(tr("Old School"), int(Appearance::ThemeOldSchool));
+    _themeCombo->addItem(tr("Ableton"), int(Appearance::ThemeAbleton));
+    _themeCombo->addItem(tr("FF Classic"), int(Appearance::ThemeFFClassic));
+    _themeCombo->addItem(tr("FF Modern"), int(Appearance::ThemeFFModern));
+    _themeCombo->addItem(tr("FF XIV Dark"), int(Appearance::ThemeFFXivDark));
     int skinIndex = _themeCombo->findData(int(Appearance::applicationTheme()));
     _themeCombo->setCurrentIndex(skinIndex >= 0 ? skinIndex : 0);
     connect(_themeCombo, SIGNAL(currentIndexChanged(int)), this, SLOT(themeChanged(int)));
-    styleLayout->addWidget(_themeCombo, 0, 1);
+    // FF Classic: a "Window Colours" button beside the skin list opens FF7-style
+    // corner colour settings. It only shows while FF Classic is selected.
+    QWidget *skinRow = new QWidget(this);
+    QHBoxLayout *skinRowLayout = new QHBoxLayout(skinRow);
+    skinRowLayout->setContentsMargins(0, 0, 0, 0);
+    skinRowLayout->setSpacing(4);
+    skinRowLayout->addWidget(_themeCombo, 1);
+    QPushButton *windowColors = new QPushButton(tr("Window Colours..."), skinRow);
+    windowColors->setToolTip(tr("Choose a colour for each corner of the window, as in Final Fantasy VII"));
+    skinRowLayout->addWidget(windowColors);
+    connect(windowColors, &QPushButton::clicked, this, [this]() {
+        Ff7WindowColorDialog dialog(this);
+        dialog.exec();
+    });
+    windowColors->setVisible(Appearance::applicationTheme() == Appearance::ThemeFFClassic);
+    connect(_themeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), windowColors, [this, windowColors](int index) {
+        windowColors->setVisible(_themeCombo->itemData(index).toInt() == int(Appearance::ThemeFFClassic));
+    });
+    styleLayout->addWidget(skinRow, 0, 1);
 
     styleLayout->addWidget(new QLabel(tr("Color Preset")), 1, 0);
     QComboBox *presetCombo = new QComboBox(this);

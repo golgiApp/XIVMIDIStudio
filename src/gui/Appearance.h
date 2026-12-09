@@ -11,6 +11,8 @@
 #include <QIcon>
 #include <QPixmap>
 
+#include "ThemePalettes.h"
+
 // Forward declarations
 class QAction;
 
@@ -198,8 +200,39 @@ public:
         ThemeMaterialDark,
         ThemeNord,
         ThemeAiry,
-        ThemeLogic ///< Logic Pro X inspired dark skin (default on fresh install)
+        ThemeLogic, ///< Logic Pro X inspired dark skin (default on fresh install)
+        // Skins built on the Logic skin: same layout, their own look.
+        ThemeSoundtrap, ///< Soundtrap inspired: white, purple accents
+        ThemeFLStudio,  ///< FL Studio inspired: slate blue-grey, orange accents
+        ThemeOldSchool, ///< Classic MidiEditor look: light grey, pale-blue rows
+        ThemeAbleton,   ///< Ableton Live inspired: flat mid-grey, orange accents
+        ThemeFFClassic, ///< Final Fantasy VII menus: blue windows, four-corner colours
+        ThemeFFModern,  ///< Final Fantasy VII Remake menus: navy glass, blue rules
+        ThemeFFXivDark  ///< Final Fantasy XIV dark theme: charcoal, gold and red
     };
+
+    /**
+     * \brief FF Classic window colours, as in FF7's Config menu: top-left,
+     * top-right, bottom-left, bottom-right. The window blends between them.
+     */
+    static QList<QColor> ff7WindowColors();
+    static void setFf7WindowColors(const QList<QColor> &colors);
+    /** \brief FF7's default window colours. */
+    static QList<QColor> defaultFf7WindowColors();
+    /** \brief The FF Classic window blend at the given size (cached), with or without a frame. */
+    static QImage ff7WindowImage(const QSize &size, bool frame);
+
+    /** \brief True for the Logic skin and every skin built on it. */
+    static bool isLogicFamily();
+
+    /** \brief Colours of the active Logic-family skin (Logic's when another skin is active). */
+    static const ThemePalettes::SkinSpec &skinSpec();
+
+    /**
+     * \brief Maps a colour written for the Logic skin to the active Logic-family skin.
+     * Returns it unchanged under Logic.
+     */
+    static QColor skinLogic(const QColor &color);
 
     static ColorPreset colorPreset();
     static void setColorPreset(ColorPreset preset);
@@ -886,6 +919,7 @@ private:
     /** \brief List of enabled toolbar actions */
     static QStringList _toolbarEnabledActions;
     static QString _appIconId;
+    static QList<QColor> _ff7WindowColors;
 
     /** \brief Whether the toolbar is visible */
     static bool _toolbarVisible;
