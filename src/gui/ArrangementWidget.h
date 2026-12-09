@@ -1478,8 +1478,17 @@ protected:
     }
 
     void mousePressEvent(QMouseEvent *e) override {
-        _tempoFocus=inTempoLane(e->position().toPoint());
-        if(!_tempoFocus) _tempoSelection.clear();
+        {
+            // Copy tempo points, click the ruler to place the playhead, then paste:
+            // a ruler click must not drop the tempo focus or selection, otherwise
+            // Ctrl+V pastes regions (or nothing) instead of tempo points.
+            const QPoint pressPos = e->position().toPoint();
+            const bool keepTempoFocus = _tempoFocus && !inTempoLane(pressPos) && inPlayheadRuler(pressPos);
+            if (!keepTempoFocus) {
+                _tempoFocus = inTempoLane(pressPos);
+                if (!_tempoFocus) _tempoSelection.clear();
+            }
+        }
 
         if (!_file || e->button() != Qt::LeftButton) {
             QWidget::mousePressEvent(e);
