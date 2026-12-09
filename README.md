@@ -15,6 +15,24 @@ In the **Startup** window, select **Start the interactive tutorial** to open the
 - Use the Piano Roll and **GM Drum Map** to select notes by pitch, remove the open hi-hat hits, and transpose the Bass Drum notes.
 - Try Global Tracks, the Piano Roll views and grid options, and playback controls.
 
+## What's new since v0.4.4
+
+- **Seven new skins.** Choose them in **File → Settings → Appearance → Skin**. Each one keeps every control in the same place as the Logic skin, so only the look changes.
+  - **Soundtrap**: a white workspace, deep purple accents, pill-shaped buttons, and solid, saturated regions with white notes.
+  - **FL Studio**: blue-grey slate panels, orange highlights, patterns with a solid title strip, and a green time readout.
+  - **Old School**: the classic MidiEditor look, with light grey panels, pale-blue Piano Roll rows, flat notes with black outlines, and navy selected notes.
+  - **Ableton**: flat mid-grey panels, orange "on" buttons, clips with a solid colour strip over a paler body, and note names inside Piano Roll notes.
+  - **FF Classic**: Final Fantasy VII menus. Blue windows with silver frames, and every window blends smoothly between four corner colours. Click **Window Colours...** next to the skin list (shown only for FF Classic), pick a corner, and set its red, green and blue from 0 to 255, just like FF7's Config menu. **Default** restores FF7's standard blue.
+  - **FF Modern**: Final Fantasy VII Remake menus, with bright navy glass and glowing blue lines.
+  - **FF XIV Dark**: Final Fantasy XIV's dark theme, with charcoal panels, gold borders, red buttons with gold frames, gold icons, and a red master volume.
+- **Final Fantasy fonts.** The FF skins use free, openly licensed look-alike fonts that ship with XMS: Pixelify Sans (FF Classic), Rajdhani (FF Modern), and Fira Sans with Oswald (FF XIV Dark).
+- **Windows 11 drop-downs in every skin.** Drop-down boxes have rounded corners, a chevron arrow, and rounded rows in the list.
+- **No more freezes when muting.** Muting, soloing, or hiding a track during playback no longer pauses the app for a moment.
+- **Snappier playback and editing.** Pressing Play, playing back, and editing all respond faster, and the Arrangement only redraws the playhead while playing.
+- **Ctrl+X is Cut Selected Notes**, as in other DAWs. Scissors no longer has a conflicting default shortcut.
+- **Windows 11 style everywhere.** XMS always uses the Windows 11 app style. The Application Style and Event Opacity options are gone.
+- **Cleaner notes and rulers.** Piano Roll notes have straight, square edges. Every skin shows bar, beat and grid ticks on the Arrangement and Piano Roll rulers. In the Logic skin, regions are slightly see-through so the grid shows, while the notes inside stay solid.
+
 ## What's new in v0.4.4
 
 - **Logic skin.** A new default look modeled on Logic Pro X: graphite panels and buttons, Logic-blue highlights, solid track-colored regions with light note marks, M and S keys on track headers, a green master volume strip, green Play and red Record while active, and a Piano Roll with rounded notes in each track's color. The previous look is still available as **Classic** under File → Settings → Appearance → Skin, and your choice is kept between launches. Every install starts on Logic once after this update.
