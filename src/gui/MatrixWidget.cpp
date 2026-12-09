@@ -2742,14 +2742,6 @@ void MatrixWidget::mouseMoveEvent(QMouseEvent *event) {
             static const char *names[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
             hint = tr("%1%2 · MIDI %3").arg(QString::fromLatin1(names[note.pitch % 12])).arg(note.pitch / 12 - 1).arg(note.pitch);
             if (note.pitch < 48 || note.pitch > 84) hint += tr(" · Outside C3–C6");
-            if (file && note.trackIndex >= 0 && note.trackIndex < file->tracks()->size()) {
-                const QString trackName = file->tracks()->at(note.trackIndex)->name();
-                hint += tr(" · Track %1").arg(note.trackIndex + 1);
-                if (!trackName.isEmpty()) hint += tr(" (%1)").arg(trackName);
-                hint += tr(" · Ch %1").arg(note.channel + 1);
-                for (std::size_t i = 0; i < xiv::guitarPrograms.size(); ++i)
-                    if (xiv::guitarPrograms[i] == note.program) hint += tr(" · Guitar %1").arg(tr(xiv::guitarNames[i]));
-            }
             break;
         }
         setToolTip(hint);
