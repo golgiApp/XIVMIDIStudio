@@ -4,6 +4,19 @@ Rudimentary changelog of new features & fixes between recent versions.
 A more complete summary of all noteworthly changes can be found on the releases page.
 https://github.com/golgiApp/XIVMIDIStudio/releases
 
+## [0.4.4] - 2026-12-09
+
+- Condense global visibility and audibility to one stateful menu entry each (Show/Hide All Tracks, Mute/Unmute All Tracks); they act on tracks only and clear stale channel mute/hide flags so individual track controls work afterwards.
+- Apply chord voice filters to drum tracks like any other track.
+- Rename Export Naming to Project Information and save initials/format preferences immediately.
+- Group region and Piano Roll context menus by purpose.
+- Prefer the selected, then the shortest, region when clicking overlapping regions.
+- Create the initial region for tracks that were empty when added or split, fixing the first Split Channels to Tracks result.
+- Keep the tempo selection when clicking the ruler so tempo points can be pasted at the playhead.
+- Choose region or note paste from the clipboard contents instead of keyboard focus, fixing cross-project region paste.
+- Give notes added in the Piano Roll the surrounding guitar sound.
+- Show the track name in note hover for the All Tracks view.
+
 ## [0.4.3] - 2026-11-20
 
 - Preserve edited region notes and deliberately empty tracks when tracks are merged, removed, or reordered. Track merging now captures the arranged notes before moving source MIDI events; preview caches refresh after source edits.

@@ -2,8 +2,8 @@
 <Package>
     <DisplayName>Manual</DisplayName>
     <Description>Manual of MidiEditor</Description>
-    <Version>0.4.3</Version>
-    <ReleaseDate>2026-11-20</ReleaseDate>
+    <Version>0.4.4</Version>
+    <ReleaseDate>2026-12-09</ReleaseDate>
     <Name>org.midieditor.manual</Name>
     <Default>true</Default>
     <ForcedInstallation>false</ForcedInstallation>
