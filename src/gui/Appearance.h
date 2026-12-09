@@ -420,6 +420,21 @@ public:
      */
     static void applyStyle();
 
+    // === Skin colour mapping ===
+    // The workspace hard-codes its (Classic) slate-blue colours in widget stylesheets and
+    // paint code. Under the Logic skin these helpers turn those greys into Logic's neutral
+    // graphite and blue accents into Logic blue; saturated accent colours (amber, green,
+    // red, track colours) are left alone. Under Classic they return their input unchanged.
+
+    /** \brief Maps a hard-coded workspace colour to the active skin. */
+    static QColor skin(const QColor &color);
+
+    /** \brief Maps every #RRGGBB / rgb() / rgba() colour in a stylesheet to the active skin. */
+    static QString skinStyleSheet(const QString &styleSheet);
+
+    /** \brief Re-applies the skin mapping to the stylesheets of all existing widgets. */
+    static void applySkinToAllWidgets();
+
     /**
      * \brief Applies DWM custom title bar colors for the widget based on the active theme.
      * \param widget The widget to apply the DWM title bar styling to.

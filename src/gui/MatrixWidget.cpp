@@ -417,7 +417,7 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
             const int keyGutterWidth = _showGMDrumLabels ? 72 : (lineNameWidth - 10);
             pixpainter->fillRect(0, timeHeight, keyGutterWidth,
                                  pianoKeys * lineHeight(),
-                                 _cachedShouldUseDarkMode ? QColor(248, 249, 252) : _cachedPianoWhiteKeyColor);
+                                 _cachedShouldUseDarkMode ? Appearance::skin(QColor(248, 249, 252)) : _cachedPianoWhiteKeyColor);
         }
 
         // draw background of lines, pianokeys and linenames. when i increase ,the tune decrease.
@@ -575,7 +575,7 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
                 startNumber += realstep;
             }
             if (_cachedShouldUseDarkMode) {
-                pixpainter->setPen(QColor(200, 200, 200)); // Light gray for dark mode
+                pixpainter->setPen(Appearance::skin(QColor(200, 200, 200))); // Light gray for dark mode
             } else {
                 pixpainter->setPen(Qt::gray); // Original color for light mode
             }
@@ -777,7 +777,7 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
 
             if (text != "") {
                 if (_cachedShouldUseDarkMode) {
-                    painter->setPen(QColor(200, 200, 200)); // Light gray for dark mode
+                    painter->setPen(Appearance::skin(QColor(200, 200, 200))); // Light gray for dark mode
                 } else {
                     painter->setPen(_cachedDarkGrayColor); // Use dark gray for better contrast in light mode
                 }
@@ -809,11 +809,11 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
             const int rowHeight = bottom - top;
             if (rowHeight <= 0 || bottom < timeHeight || top > height()) continue;
             painter->fillRect(labelStart, top, labelWidth, rowHeight,
-                              (note % 2 == 0) ? QColor(38, 49, 63) : QColor(45, 57, 72));
-            painter->setPen(QColor(68, 82, 99));
+                              (note % 2 == 0) ? Appearance::skin(QColor(38, 49, 63)) : Appearance::skin(QColor(45, 57, 72)));
+            painter->setPen(Appearance::skin(QColor(68, 82, 99)));
             painter->drawLine(labelStart, bottom - 1, labelStart + labelWidth, bottom - 1);
             if (rowHeight >= 11) {
-                painter->setPen(QColor(235, 241, 249));
+                painter->setPen(Appearance::skin(QColor(235, 241, 249)));
                 const QString text = QString::number(note) + QStringLiteral("  ") + QString::fromLatin1(name);
                 const QString clipped = QFontMetrics(drumFont).elidedText(text, Qt::ElideRight, labelWidth - 9);
                 painter->drawText(QRect(labelStart + 5, top, labelWidth - 7, rowHeight),
@@ -840,7 +840,7 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
 
             if (label.isBlack) {
                 // Black keys: white label with dark outline (even in dark UI mode)
-                painter->setPen(QColor(0, 0, 0, 180));
+                painter->setPen(Appearance::skin(QColor(0, 0, 0, 180)));
                 painter->drawText(textX - 1, textY - 1, label.keyName);
                 painter->drawText(textX + 1, textY - 1, label.keyName);
                 painter->drawText(textX - 1, textY + 1, label.keyName);
@@ -863,7 +863,7 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
                 painter->drawText(textX + 1, textY, label.keyName);
                 painter->drawText(textX, textY - 1, label.keyName);
                 painter->drawText(textX, textY + 1, label.keyName);
-                painter->setPen(QColor(50, 50, 50));
+                painter->setPen(Appearance::skin(QColor(50, 50, 50)));
                 painter->drawText(textX, textY, label.keyName);
             }
         }
@@ -907,9 +907,9 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
                 static const char *colors[] = {"#E87572", "#78BFE8", "#98C66A", "#E5A15D", "#C28BE2"};
                 accent = QColor(colors[index]);
             }
-            if (n.pitch < 48 || n.pitch > 84) accent = QColor("#858990");
+            if (n.pitch < 48 || n.pitch > 84) accent = Appearance::skin(QColor("#858990"));
             painter->fillRect(QRect(x, y + 1, ex - x, h), accent);
-            painter->setPen(selected ? QColor("#FFE0A4") : accent.darker(150));
+            painter->setPen(selected ? Appearance::skin(QColor("#FFE0A4")) : accent.darker(150));
             painter->drawRect(QRect(x, y + 1, std::max(0, ex - x - 1),
                                     std::max(0, h - 1)));
             painter->setPen(Qt::NoPen);
@@ -918,25 +918,25 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
         for (const auto &note : _notePreview) {
             if (_showGMDrumLabels && highlightedPitches.insert(note.pitch).second)
                 painter->fillRect(0, yPosOfLine(127 - note.pitch), width(),
-                                  std::max(1, int(lineHeight())), QColor(106, 190, 219, 55));
+                                  std::max(1, int(lineHeight())), Appearance::skin(QColor(106, 190, 219, 55)));
             const QRect bounds = regionNoteRect(note).adjusted(0, 1, 0, -1);
-            painter->fillRect(bounds, QColor(105, 193, 233, 130));
-            painter->setPen(QColor("#DBF4FF"));
+            painter->fillRect(bounds, Appearance::skin(QColor(105, 193, 233, 130)));
+            painter->setPen(Appearance::skin(QColor("#DBF4FF")));
             painter->setBrush(Qt::NoBrush);
             painter->drawRect(bounds.adjusted(0, 0, -1, -1));
         }
         if (_regionGesture == RegionGesture::Select && !_regionSelectionBox.isEmpty()) {
-            painter->fillRect(_regionSelectionBox, QColor(120, 177, 230, 40));
-            painter->setPen(QColor("#A4CAEB"));
+            painter->fillRect(_regionSelectionBox, Appearance::skin(QColor(120, 177, 230, 40)));
+            painter->setPen(Appearance::skin(QColor("#A4CAEB")));
             painter->drawRect(_regionSelectionBox);
         }
         if (_allGesture == RegionGesture::Select && !_allSelectionBox.isEmpty()) {
-            painter->fillRect(_allSelectionBox, QColor(120, 177, 230, 40));
-            painter->setPen(QColor("#A4CAEB"));
+            painter->fillRect(_allSelectionBox, Appearance::skin(QColor(120, 177, 230, 40)));
+            painter->setPen(Appearance::skin(QColor("#A4CAEB")));
             painter->drawRect(_allSelectionBox);
         }
         if (!_regionShowAll && _selectedViewRegionId == 0) {
-            painter->setPen(QColor("#BFC7D3"));
+            painter->setPen(Appearance::skin(QColor("#BFC7D3")));
             painter->drawText(QRect(lineNameWidth + 12, timeHeight + 15,
                                     std::max(0, width() - lineNameWidth - 24), 40),
                               Qt::AlignLeft | Qt::AlignVCenter,
@@ -959,12 +959,12 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
     const int playheadMs = MidiPlayer::isPlaying() ? MidiPlayer::timeMs() : file->msOfTick(file->cursorTick());
     const int playheadX = xPosOfMs(playheadMs);
     if (playheadX >= lineNameWidth && playheadX < width()) {
-        painter->setPen(QPen(QColor(12,15,20,180),5));
+        painter->setPen(QPen(Appearance::skin(QColor(12,15,20,180)),5));
         painter->drawLine(playheadX,25,playheadX,height());
-        painter->setPen(QPen(QColor("#FFDD75"), 2));
+        painter->setPen(QPen(Appearance::skin(QColor("#FFDD75")), 2));
         painter->drawLine(playheadX, 25, playheadX, height());
         painter->setPen(Qt::NoPen);
-        painter->setBrush(QColor("#FFDD75"));
+        painter->setBrush(Appearance::skin(QColor("#FFDD75")));
         painter->drawPolygon(QPolygon{QPoint(playheadX - 8, 12), QPoint(playheadX + 8, 12), QPoint(playheadX, 25)});
     }
     // border
@@ -1245,14 +1245,14 @@ void MatrixWidget::paintPianoKey(QPainter *painter, int number, int x, int y,
         // dark UI themes. Do not change Appearance::pianoWhiteKeyColor(), as
         // that is also used by the Piano Roll's timeline/ruler background.
         // This palette applies ONLY to the drawn keyboard keys.
-        const QColor whiteKey = (number < 48 || number > 84) ? QColor(135, 140, 148) : _cachedShouldUseDarkMode ? QColor(248, 249, 252) : _cachedPianoWhiteKeyColor;
-        const QColor blackKey = (number < 48 || number > 84) ? QColor(76, 81, 89) : _cachedShouldUseDarkMode ? QColor(22, 25, 31) : _cachedPianoBlackKeyColor;
-        const QColor whiteHover = _cachedShouldUseDarkMode ? QColor(224, 236, 250) : _cachedPianoWhiteKeyHoverColor;
-        const QColor blackHover = _cachedShouldUseDarkMode ? QColor(55, 65, 83) : _cachedPianoBlackKeyHoverColor;
-        const QColor whiteSelected = _cachedShouldUseDarkMode ? QColor(190, 215, 243) : _cachedPianoWhiteKeySelectedColor;
-        const QColor blackSelected = _cachedShouldUseDarkMode ? QColor(70, 100, 143) : _cachedPianoBlackKeySelectedColor;
-        const QColor whiteActive = _cachedShouldUseDarkMode ? QColor(116, 195, 246) : _cachedPianoWhiteKeyActiveColor;
-        const QColor blackActive = _cachedShouldUseDarkMode ? QColor(42, 136, 203) : _cachedPianoBlackKeyActiveColor;
+        const QColor whiteKey = (number < 48 || number > 84) ? Appearance::skin(QColor(135, 140, 148)) : _cachedShouldUseDarkMode ? Appearance::skin(QColor(248, 249, 252)) : _cachedPianoWhiteKeyColor;
+        const QColor blackKey = (number < 48 || number > 84) ? Appearance::skin(QColor(76, 81, 89)) : _cachedShouldUseDarkMode ? Appearance::skin(QColor(22, 25, 31)) : _cachedPianoBlackKeyColor;
+        const QColor whiteHover = _cachedShouldUseDarkMode ? Appearance::skin(QColor(224, 236, 250)) : _cachedPianoWhiteKeyHoverColor;
+        const QColor blackHover = _cachedShouldUseDarkMode ? Appearance::skin(QColor(55, 65, 83)) : _cachedPianoBlackKeyHoverColor;
+        const QColor whiteSelected = _cachedShouldUseDarkMode ? Appearance::skin(QColor(190, 215, 243)) : _cachedPianoWhiteKeySelectedColor;
+        const QColor blackSelected = _cachedShouldUseDarkMode ? Appearance::skin(QColor(70, 100, 143)) : _cachedPianoBlackKeySelectedColor;
+        const QColor whiteActive = _cachedShouldUseDarkMode ? Appearance::skin(QColor(116, 195, 246)) : _cachedPianoWhiteKeyActiveColor;
+        const QColor blackActive = _cachedShouldUseDarkMode ? Appearance::skin(QColor(42, 136, 203)) : _cachedPianoBlackKeyActiveColor;
 
         QPolygon keyPolygon;
 
@@ -1323,7 +1323,7 @@ void MatrixWidget::paintPianoKey(QPainter *painter, int number, int x, int y,
         painter->drawPolygon(keyPolygon, Qt::OddEvenFill);
 
         if (name != "") {
-            painter->setPen(_cachedShouldUseDarkMode ? QColor(62, 68, 78) : Qt::gray); // Readable on white key faces
+            painter->setPen(_cachedShouldUseDarkMode ? Appearance::skin(QColor(62, 68, 78)) : Qt::gray); // Readable on white key faces
             QFontMetrics fm(painter->font());
             int textlength = fm.horizontalAdvance(name);
 
@@ -4608,7 +4608,7 @@ void MatrixWidget::paintRecordingPreview(QPainter *painter) {
     if (ch >= 0 && ch < 16 && file->channel(ch)) {
         ghostColor = *file->channel(ch)->color();
     } else {
-        ghostColor = QColor(255, 60, 60); // Vibrant red fallback
+        ghostColor = Appearance::skin(QColor(255, 60, 60)); // Vibrant red fallback
     }
     ghostColor.setAlpha(160); // Slightly more opaque for better visibility
 

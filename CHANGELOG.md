@@ -6,8 +6,8 @@ https://github.com/golgiApp/XIVMIDIStudio/releases
 
 ## [Unreleased]
 
-- Add the **Logic** skin, a dark UI modeled on Logic Pro X (charcoal chrome, graphite buttons, Logic-blue accents). It is the default on a fresh install; the previous UI remains available as **Classic** under Settings > Appearance > Skin, and the choice is remembered between launches. Existing installs keep the skin they were already using.
-- Replace the application icon, window icon, About/dialog logo, installer logo and manual logo with the new "Track Stack" icon (`scripts/generate_icons.py` regenerates every size/format).
+- Add the **Logic** skin, a dark UI modeled on Logic Pro X (charcoal chrome, graphite buttons, Logic-blue accents). It is the default on a fresh install; the previous UI remains available as **Classic** under Settings > Appearance > Skin, and the choice is remembered between launches. Logic recolours the whole workspace, drawing arrangement regions as solid track-coloured blocks with a name bar, and every install switches to Logic once (earlier builds force-saved the old theme, which survives an uninstall).
+- Replace the application icon, window icon, About/dialog logo, installer logo, installer .exe icon, Debian icon and manual logo with the new "Track Stack" icon (`scripts/generate_icons.py` regenerates every size/format).
 
 ## [0.4.4] - 2026-12-09
 

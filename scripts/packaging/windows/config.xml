@@ -5,6 +5,7 @@
     <Title>XIV MIDI Studio</Title>
     <Publisher>golgiApp</Publisher>
     <ProductUrl>https://github.com/golgiApp/MidiEditor</ProductUrl>
+    <InstallerApplicationIcon>midieditor</InstallerApplicationIcon>
     <InstallerWindowIcon>package.png</InstallerWindowIcon>
     <Logo>midieditor.png</Logo>
     <RunProgram>@TargetDir@/XIVMidiStudio.exe</RunProgram>

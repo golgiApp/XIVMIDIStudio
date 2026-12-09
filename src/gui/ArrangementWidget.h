@@ -10,6 +10,7 @@
 
 #include <QWidget>
 #include <QPainter>
+#include "Appearance.h"
 #include <QPainterPath>
 #include <QPaintEvent>
 #include "TrackInstrumentIcon.h"
@@ -897,8 +898,8 @@ protected:
     void paintEvent(QPaintEvent *event) override {
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing, false);
-        p.fillRect(rect(), QColor("#202329"));
-        p.fillRect(0, 0, headerWidth, height(), QColor("#292D34"));
+        p.fillRect(rect(), Appearance::skin(QColor("#202329")));
+        p.fillRect(0, 0, headerWidth, height(), Appearance::skin(QColor("#292D34")));
         if (!_file) {
             drawRuler(p, {}, -1);
             return;
@@ -951,36 +952,51 @@ protected:
             if (event && y + laneHeight < event->rect().top()) continue;
             if (event && y > event->rect().bottom()) break;
             const bool chosen = t == _selected;
-            const QColor c = t->color() ? *t->color() : QColor("#7EA4D4");
-            p.fillRect(0, y, width(), laneHeight, chosen ? QColor("#363D48") :
-                       (i % 2 ? QColor("#252930") : QColor("#292D34")));
+            const QColor c = t->color() ? *t->color() : Appearance::skin(QColor("#7EA4D4"));
+            const bool logic = Appearance::applicationTheme() == Appearance::ThemeLogic;
+            if (logic) {
+                // Logic Pro X: lighter graphite track headers, a flat dark workspace.
+                p.fillRect(0, y, headerWidth, laneHeight, chosen ? QColor(84, 84, 90) : QColor(58, 58, 61));
+                p.fillRect(headerWidth, y, width() - headerWidth, laneHeight,
+                           chosen ? QColor(46, 46, 49) : QColor(38, 38, 40));
+            } else {
+            p.fillRect(0, y, width(), laneHeight, chosen ? Appearance::skin(QColor("#363D48")) :
+                       (i % 2 ? Appearance::skin(QColor("#252930")) : Appearance::skin(QColor("#292D34"))));
+            }
             // Three-level musical grid, behind the region color and MIDI
             // notes. Absolute tick positioning keeps it aligned during
             // independent scrolling, zooming and meter/tempo changes.
             p.save();
             p.setClipRect(QRect(headerWidth, y, std::max(0, width() - headerWidth),
                                 laneHeight - 1));
-            p.setPen(QColor("#353A45"));
+            p.setPen(Appearance::skin(QColor("#353A45")));
             for (int x : subBeatGridXs) p.drawLine(x, y + 1, x, y + laneHeight - 2);
-            p.setPen(QColor("#4A5360"));
+            p.setPen(Appearance::skin(QColor("#4A5360")));
             for (int x : beatGridXs) p.drawLine(x, y + 1, x, y + laneHeight - 2);
-            p.setPen(QPen(QColor("#748092"), 1));
+            p.setPen(QPen(Appearance::skin(QColor("#748092")), 1));
             for (const auto &mark : measureMarks)
                 p.drawLine(mark.first, y + 1, mark.first, y + laneHeight - 2);
             p.restore();
-            p.setPen(QColor("#414753"));
+            p.setPen(Appearance::skin(QColor("#414753")));
             p.drawLine(0, y + laneHeight - 1, width(), y + laneHeight - 1);
-            p.fillRect(0, y + 2, 4, laneHeight - 4, c);
+            if (logic) {
+                // Track-coloured number column, as in Logic's track list.
+                p.fillRect(0, y, 6, laneHeight - 1, c);
+                p.setPen(QColor(24, 24, 26));
+                p.drawLine(headerWidth - 1, y, headerWidth - 1, y + laneHeight - 1);
+            } else {
+                p.fillRect(0, y + 2, 4, laneHeight - 4, c);
+            }
             const QString name = t->name().trimmed().isEmpty() ?
                                  QStringLiteral("Track %1").arg(i + 1) : t->name();
             p.setFont(QFont(QStringLiteral("Segoe UI"), 11, QFont::DemiBold));
-            p.setPen(QColor("#F4F7FD"));
+            p.setPen(Appearance::skin(QColor("#F4F7FD")));
             QFontMetrics fm(p.font());
             const int textLeft = instrumentRect(y).right() + 10;
             p.drawText(textLeft, y + 24,
                        fm.elidedText(name, Qt::ElideRight, headerWidth - textLeft - 12));
             p.setFont(QFont(QStringLiteral("Segoe UI"), 9));
-            p.setPen(QColor("#ACBACD"));
+            p.setPen(Appearance::skin(QColor("#ACBACD")));
             // ASCII delimiters avoid mojibake on MSVC installations with a
             // legacy source character set (previously rendered as 'A' + junk).
             const int channel = t->assignedChannel();
@@ -991,11 +1007,11 @@ protected:
             // Resolve this track's own program; shared channels may contain
             // program events belonging to other tracks.
             const int program = _programCache.value(t, 0);
-            drawButton(p, instrumentRect(y), TrackControl::Instrument, false, QColor("#45647F"), program);
-            drawButton(p, visibilityRect(y), TrackControl::Visibility, !t->hidden(), QColor("#1767A4"));
-            drawButton(p, muteRect(y), TrackControl::Mute, t->muted(), QColor("#A83C4B"));
-            drawButton(p, soloRect(y), TrackControl::Solo, t == _solo, QColor("#9B761D"));
-            drawButton(p, actionsRect(y), TrackControl::More, false, QColor("#55748E"));
+            drawButton(p, instrumentRect(y), TrackControl::Instrument, false, Appearance::skin(QColor("#45647F")), program);
+            drawButton(p, visibilityRect(y), TrackControl::Visibility, !t->hidden(), Appearance::skin(QColor("#1767A4")));
+            drawButton(p, muteRect(y), TrackControl::Mute, t->muted(), Appearance::skin(QColor("#A83C4B")));
+            drawButton(p, soloRect(y), TrackControl::Solo, t == _solo, Appearance::skin(QColor("#9B761D")));
+            drawButton(p, actionsRect(y), TrackControl::More, false, Appearance::skin(QColor("#55748E")));
 
             // Draw region backgrounds first; note previews are rendered later
             // from the same region schedule as playback and arranged export.
@@ -1008,7 +1024,7 @@ protected:
                     xForMs(_file->msOfTick(region.endTick())));
                 if (x1 <= x0) continue;
                 const bool selectedRegion = region.id == _selectedRegionId || _selectedRegionIds.count(region.id);
-                QColor accent = c.isValid() ? c : QColor("#7EA4D4");
+                QColor accent = c.isValid() ? c : Appearance::skin(QColor("#7EA4D4"));
                 int hue = 0, saturation = 0, lightness = 0, alpha = 255;
                 accent.getHsl(&hue, &saturation, &lightness, &alpha);
                 if (hue >= 0) {
@@ -1016,13 +1032,23 @@ protected:
                                   std::clamp(lightness, 100, 160));
                 }
                 const int sound = regionGuitarProgram(region);
-                const QColor guitarColors[] = {QColor("#CF7676"), QColor("#78ACDB"), QColor("#8AC483"), QColor("#D5A46D"), QColor("#B68AD8")};
+                const QColor guitarColors[] = {Appearance::skin(QColor("#CF7676")), Appearance::skin(QColor("#78ACDB")), Appearance::skin(QColor("#8AC483")), Appearance::skin(QColor("#D5A46D")), Appearance::skin(QColor("#B68AD8"))};
                 for(int gi=0;gi<5;++gi) if(sound==xiv::guitarPrograms[gi]) accent=guitarColors[gi];
                 QColor regionFill = accent;
                 regionFill.setAlpha(selectedRegion ? 83 : (chosen ? 66 : 44));
-                const QRect regionRect(x0, y + 6, x1 - x0, laneHeight - 12);
+                const QRect regionRect(x0, y + (logic ? 3 : 6), x1 - x0, laneHeight - (logic ? 6 : 12));
+                if (logic) {
+                    // Logic Pro X regions: solid track-coloured body with a lighter
+                    // name bar; selection brightens the body and draws a white frame.
+                    int rh = 0, rs = 0, rl = 0, ra = 255;
+                    accent.getHsl(&rh, &rs, &rl, &ra);
+                    if (rh >= 0) accent.setHsl(rh, std::clamp(rs, 110, 190), std::clamp(rl, 105, 140));
+                    regionFill = selectedRegion ? accent.lighter(118) : accent;
+                    regionFill.setAlpha(255);
+                }
                 p.setBrush(regionFill);
-                p.setPen(QPen(selectedRegion ? QColor("#FFD18B") : accent,
+                p.setPen(QPen(logic ? (selectedRegion ? QColor(Qt::white) : accent.darker(170))
+                                    : (selectedRegion ? Appearance::skin(QColor("#FFD18B")) : accent),
                               selectedRegion ? 2 : 1));
                 const QRect outline = regionRect.adjusted(0, 0, -1, -1);
                 if (region.loopLengthTicks > region.duration()) {
@@ -1032,12 +1058,16 @@ protected:
                     p.restore();
                 } else {
                     p.fillRect(regionRect, regionFill);
+                    if (logic)
+                        p.fillRect(QRect(regionRect.left(), regionRect.top(), regionRect.width(),
+                                         std::min(16, regionRect.height())), regionFill.lighter(125));
                     p.setBrush(Qt::NoBrush);
                     p.drawRect(outline);
                 }
                 // A small title identifies each selectable region.
                 p.setFont(QFont(QStringLiteral("Segoe UI"), 8, QFont::DemiBold));
-                p.setPen(selectedRegion ? QColor("#FFE0AC") : QColor("#AFBBCB"));
+                p.setPen(logic ? QColor(20, 20, 22)
+                               : (selectedRegion ? Appearance::skin(QColor("#FFE0AC")) : Appearance::skin(QColor("#AFBBCB"))));
                 // Dedicated upper-right looping handle, distinct from
                 // draggable left/right trim edges.
                 const QRect loopIcon = loopHandleRect(
@@ -1050,16 +1080,16 @@ protected:
                                p.fontMetrics().elidedText(regionDisplayName(region),
                                                          Qt::ElideRight, title.width()));
                 if (!loopIcon.isEmpty()) {
-                    p.fillRect(loopIcon, QColor(25, 34, 43, 170));
+                    p.fillRect(loopIcon, Appearance::skin(QColor(25, 34, 43, 170)));
                     QFont loopFont = p.font();
                     loopFont.setPixelSize(17);
                     loopFont.setBold(true);
                     p.setFont(loopFont);
-                    p.setPen(QColor("#E8B66D"));
+                    p.setPen(Appearance::skin(QColor("#E8B66D")));
                     p.drawText(loopIcon, Qt::AlignCenter, QString(QChar(ushort(0x21BB))));
                 }
                 if (regionRect.width() >= 47 && region.loopLengthTicks > 0) {
-                    p.setPen(QColor("#FFE0A4"));
+                    p.setPen(Appearance::skin(QColor("#FFE0A4")));
                     p.drawText(regionRect.adjusted(6, 20, -5, -3),
                                Qt::AlignLeft | Qt::AlignTop,
                                tr("Loop"));
@@ -1102,7 +1132,7 @@ protected:
                 const double previewBottom = y + laneHeight - 10.0;
                 const double pitchStep = (previewBottom - previewTop) / pitchRange;
                 const double noteHeight = 3.0;
-                QColor previewAccent = c.isValid() ? c : QColor("#7EA4D4");
+                QColor previewAccent = c.isValid() ? c : Appearance::skin(QColor("#7EA4D4"));
                 int h = 0, s = 0, l = 0, a = 255;
                 previewAccent.getHsl(&h, &s, &l, &a);
                 if (h >= 0)
@@ -1113,7 +1143,10 @@ protected:
                                     std::max(0, width() - headerWidth - 6),
                                     laneHeight - 4));
                 p.setPen(Qt::NoPen);
-                p.setBrush(previewAccent.lighter(145));
+                // Logic draws region notes as dark marks on the coloured body.
+                const QColor noteMark = Appearance::applicationTheme() == Appearance::ThemeLogic
+                                            ? QColor(16, 16, 18, 175) : previewAccent.lighter(145);
+                p.setBrush(noteMark);
                 for (const auto &note : renderedNotes) {
                     if (note.endTick < visibleStartTick || note.startTick > endTick) continue;
                     const int sx = std::max(headerWidth + 4,
@@ -1128,7 +1161,7 @@ protected:
                     // otherwise merge into one heavy continuous block.
                     const int noteWidth = std::max(1, ex - sx - 1);
                     p.fillRect(QRectF(sx, ny - noteHeight * 0.5, noteWidth, noteHeight),
-                               previewAccent.lighter(145));
+                               noteMark);
                 }
                 p.restore();
             }
@@ -1138,7 +1171,7 @@ protected:
             (_headerDragPosition - _headerDragStart).manhattanLength() >= 8) {
             const int target = std::clamp((_headerDragPosition.y() - rulerHeight()) / laneHeight, 0, _file->numTracks()-1);
             const int line = rulerHeight() + (target + (target > _headerDragRow ? 1 : 0)) * laneHeight;
-            p.save(); p.setPen(QPen(QColor("#73C9FF"), 3));
+            p.save(); p.setPen(QPen(Appearance::skin(QColor("#73C9FF")), 3));
             p.drawLine(0, line, width(), line);
             p.setOpacity(0.75);
             p.drawPixmap(0, rulerHeight() + _headerDragRow * laneHeight + _headerDragPosition.y() - _headerDragStart.y(), _headerDragPreview);
@@ -1212,7 +1245,7 @@ protected:
                     p.drawRect(QRect(left, top + 7, std::max(1, right - left),
                                      laneHeight - 14));
                 }
-                p.setPen(QColor("#FFFFFF"));
+                p.setPen(Appearance::skin(QColor("#FFFFFF")));
                 p.drawText(QRect(left+5, top+16, std::max(40, right-left-8), 20),
                            Qt::AlignLeft | Qt::AlignVCenter,
                            valid ? description : tr("Placement blocked"));
@@ -1227,7 +1260,7 @@ protected:
             const int guideY = rulerHeight() + _hoverRow * laneHeight;
             if (guideX >= headerWidth && guideX < width()) {
                 p.save();
-                p.setPen(QPen(QColor("#FFCB75"), 1, Qt::DashLine));
+                p.setPen(QPen(Appearance::skin(QColor("#FFCB75")), 1, Qt::DashLine));
                 p.drawLine(guideX, guideY, guideX, guideY + laneHeight - 2);
                 p.restore();
             }
@@ -1235,13 +1268,13 @@ protected:
 
         // Draw the header boundary first, then put the bright playback line on
         // top of every lane's regions/notes (including at time zero).
-        p.setPen(QColor("#515966"));
+        p.setPen(Appearance::skin(QColor("#515966")));
         p.drawLine(headerWidth, 0, headerWidth, height());
         if (_tempoBoxActive) {
-            p.save(); p.setPen(QColor("#9DCCF0")); p.setBrush(QColor(120,177,230,45)); p.drawRect(_tempoBox); p.restore();
+            p.save(); p.setPen(Appearance::skin(QColor("#9DCCF0"))); p.setBrush(Appearance::skin(QColor(120,177,230,45))); p.drawRect(_tempoBox); p.restore();
         }
         if (_marquee) {
-            p.save(); p.setPen(QColor("#9DCCF0")); p.setBrush(QColor(120,177,230,45));
+            p.save(); p.setPen(Appearance::skin(QColor("#9DCCF0"))); p.setBrush(Appearance::skin(QColor(120,177,230,45)));
             p.drawRect(_marqueeRect); p.restore();
         }
         const int ms = _playheadMs >= 0 ? _playheadMs : _file->msOfTick(_file->cursorTick());
@@ -1250,9 +1283,9 @@ protected:
             p.save();
             p.setClipRect(QRect(headerWidth, 0, width() - headerWidth, height()));
             // A dark outline keeps the playhead visible on bright track colors.
-            p.setPen(QPen(QColor(12, 15, 20, 180), 5));
+            p.setPen(QPen(Appearance::skin(QColor(12, 15, 20, 180)), 5));
             p.drawLine(x, rulerHeight(), x, height());
-            p.setPen(QPen(QColor("#FFDD75"), 2));
+            p.setPen(QPen(Appearance::skin(QColor("#FFDD75")), 2));
             p.drawLine(x, 0, x, height());
 
             p.setPen(Qt::NoPen);
@@ -1263,8 +1296,8 @@ protected:
                 if (y >= height()) break;
                 if (event && y + laneHeight < event->rect().top()) continue;
                 if (event && y > event->rect().bottom()) break;
-                p.setBrush(tracks.at(i) == _selected ? QColor("#FFFFFF") :
-                           QColor("#FFDD75"));
+                p.setBrush(tracks.at(i) == _selected ? Appearance::skin(QColor("#FFFFFF")) :
+                           Appearance::skin(QColor("#FFDD75")));
                 p.drawEllipse(QPoint(x, y + laneHeight / 2), 3, 3);
             }
             p.restore();
@@ -1273,8 +1306,8 @@ protected:
             ? emptyRegionPreviewAt(mapFromGlobal(*_regionHoverGlobal)) : QRect{};
         if (!preview.isEmpty()) {
             p.save();
-            p.setPen(QColor("#9BCDF1"));
-            p.setBrush(QColor(72, 129, 167, 105));
+            p.setPen(Appearance::skin(QColor("#9BCDF1")));
+            p.setBrush(Appearance::skin(QColor(72, 129, 167, 105)));
             p.drawRoundedRect(preview.adjusted(0, 0, -1, -1), 4, 4);
             p.setFont(QFont(QStringLiteral("Segoe UI"), 9, QFont::DemiBold));
             const QString hint = tr("Shift+click to add region");
@@ -1286,10 +1319,10 @@ protected:
                 // too narrow. The translucent outline still shows its bounds.
                 const int left = std::clamp(preview.left(), headerWidth, width() - hintWidth);
                 hintRect = QRect(left, preview.top() + 6, hintWidth, p.fontMetrics().height() + 8);
-                p.setBrush(QColor("#263E53"));
+                p.setBrush(Appearance::skin(QColor("#263E53")));
                 p.drawRoundedRect(hintRect.adjusted(0, 0, -1, -1), 4, 4);
             }
-            p.setPen(QColor("#F0F7FF"));
+            p.setPen(Appearance::skin(QColor("#F0F7FF")));
             p.drawText(hintRect, Qt::AlignCenter,
                        p.fontMetrics().elidedText(hint, Qt::ElideRight, std::max(0, hintRect.width() - 8)));
             p.restore();
@@ -2335,11 +2368,11 @@ private:
     }
     static QRect globalAddRect(int top) { return {headerWidth - 32, top + 2, 24, 20}; }
     void drawGlobalHeader(QPainter &p, int top, int height, const QString &name) const {
-        p.setPen(QColor("#E8EFF8"));
+        p.setPen(Appearance::skin(QColor("#E8EFF8")));
         p.drawText(QRect(14, top, headerWidth - 55, 24), Qt::AlignVCenter, name);
-        p.fillRect(globalAddRect(top), QColor("#394553"));
+        p.fillRect(globalAddRect(top), Appearance::skin(QColor("#394553")));
         p.drawText(globalAddRect(top), Qt::AlignCenter, QStringLiteral("+"));
-        p.setPen(QColor("#515966"));
+        p.setPen(Appearance::skin(QColor("#515966")));
         p.drawLine(0, top + height - 1, width(), top + height - 1);
     }
     void createNamedSection(SongSection section) {
@@ -2412,7 +2445,7 @@ private:
     }
     void drawMeterAndTempo(QPainter &p) const {
         const auto *meters = _file->timeSignatureEvents();
-        p.setPen(QColor("#CDE2F4"));
+        p.setPen(Appearance::skin(QColor("#CDE2F4")));
         for (auto it = meters->cbegin(); it != meters->cend(); ++it) {
             auto *meter = dynamic_cast<TimeSignatureEvent *>(it.value());
             if (!meter) continue;
@@ -2428,14 +2461,14 @@ private:
         p.save();
         p.setClipRect(QRect(headerWidth, tempoTop(), std::max(0, width() - headerWidth),
                             tempoLaneHeight), Qt::IntersectClip);
-        p.fillRect(QRect(headerWidth, tempoTop(), width() - headerWidth, tempoLaneHeight), QColor("#202931"));
+        p.fillRect(QRect(headerWidth, tempoTop(), width() - headerWidth, tempoLaneHeight), Appearance::skin(QColor("#202931")));
         for (auto point = points.cbegin(); point != points.cend(); ++point) {
             const int x = xForMs(_file->msOfTick(point.key()));
             const int y = tempoY(point.value().bpm(), low, high);
             const auto next = std::next(point);
             const int right = next == points.cend() ? width() : xForMs(_file->msOfTick(next.key()));
             const int nextY = next == points.cend() ? y : tempoY(next.value().bpm(), low, high);
-            p.setPen(QPen(QColor("#72C5C0"), 2));
+            p.setPen(QPen(Appearance::skin(QColor("#72C5C0")), 2));
             if (point.value().rampToNext && next != points.cend()) {
                 // Sample the same tempo curve used to generate playback events.
                 QPoint last(x, y);
@@ -2455,14 +2488,14 @@ private:
                 const auto corner = tempoCorner(point, next, low, high);
                 if (point.value().rampToNext) {
                     const double bpm = xiv::tempoCurveBpm(point.value(), next.value(), point.value().curve.time);
-                    p.setPen(QPen(QColor("#A4BC88"), 1, Qt::DashLine));
+                    p.setPen(QPen(Appearance::skin(QColor("#A4BC88")), 1, Qt::DashLine));
                     p.drawLine(corner, QPoint(corner.x(), tempoY(bpm, low, high)));
                 }
-                p.fillRect(QRect(corner - QPoint(3, 3), QSize(7, 7)), QColor("#A4BC88"));
+                p.fillRect(QRect(corner - QPoint(3, 3), QSize(7, 7)), Appearance::skin(QColor("#A4BC88")));
             }
             p.fillRect(QRect(x - 4, y - 4, 9, 9), (_tempoSelection.count(point.key()) || point.key() == _tempoSelected)
-                       ? QColor("#FFD386") : QColor("#72C5C0"));
-            p.setPen(QColor("#CDE2F4"));
+                       ? Appearance::skin(QColor("#FFD386")) : Appearance::skin(QColor("#72C5C0")));
+            p.setPen(Appearance::skin(QColor("#CDE2F4")));
             p.drawText(x + 6, y - 4, QString::number(point.value().bpm(), 'f', 1));
         }
         p.restore();
@@ -2776,9 +2809,9 @@ private:
         if (right <= left) return;
         const QRect block(left, measureRulerHeight + 2, right - left, sectionLaneHeight - 4);
         const bool placeable = !draft || canPlaceSection(_sections, section, _sectionIndex);
-        p.fillRect(block, !placeable ? QColor("#653746")
-                                    : draft ? QColor("#346C85") : QColor("#254E64"));
-        p.setPen(QColor("#B9E4F9"));
+        p.fillRect(block, !placeable ? Appearance::skin(QColor("#653746"))
+                                    : draft ? Appearance::skin(QColor("#346C85")) : Appearance::skin(QColor("#254E64")));
+        p.setPen(Appearance::skin(QColor("#B9E4F9")));
         const QRect label = block.adjusted(5, 0, -4, 0);
         if (label.width() > 0)
             p.drawText(label, Qt::AlignVCenter,
@@ -2791,9 +2824,9 @@ private:
         p.save();
         p.translate(0, _rulerTop);
         p.setClipRect(QRect(0, 0, width(), rulerHeight()));
-        p.fillRect(0, 0, width(), rulerHeight(), QColor("#292D34"));
+        p.fillRect(0, 0, width(), rulerHeight(), Appearance::skin(QColor("#292D34")));
         p.setFont(QFont(QStringLiteral("Segoe UI"), 9, QFont::DemiBold));
-        p.setPen(QColor("#E8EFF8"));
+        p.setPen(Appearance::skin(QColor("#E8EFF8")));
         p.drawText(QRect(8, 0, headerWidth - 16, measureRulerHeight), Qt::AlignVCenter,
                    _showGlobalTracks ? tr("▾ Global Tracks") : tr("▸ Global Tracks"));
         if (_showGlobalTracks) {
@@ -2801,33 +2834,33 @@ private:
             drawGlobalHeader(p, signatureTop(), signatureLaneHeight, tr("Time Signature"));
             drawGlobalHeader(p, tempoTop(), tempoLaneHeight, tr("Tempo"));
         }
-        p.setPen(QColor("#515966"));
+        p.setPen(Appearance::skin(QColor("#515966")));
         p.drawLine(0, measureRulerHeight, width(), measureRulerHeight);
         p.drawLine(0, rulerHeight() - 1, width(), rulerHeight() - 1);
         p.drawLine(headerWidth, 0, headerWidth, rulerHeight());
         p.setClipRect(QRect(headerWidth, 0, std::max(0, width() - headerWidth), rulerHeight()));
         if (_file) {
-            p.fillRect(headerWidth, 0, width() - headerWidth, cycleStripHeight, QColor("#1E2229"));
+            p.fillRect(headerWidth, 0, width() - headerWidth, cycleStripHeight, Appearance::skin(QColor("#1E2229")));
             const auto range = _cycleMoved && _cycleDrag != CycleDrag::None ? _cycleDraft : _cycle;
             if (range.active()) {
                 const int left = xForMs(_file->msOfTick(range.start));
                 const int right = xForMs(_file->msOfTick(range.end));
                 const QRect ribbon(left, 1, std::max(2, right - left), cycleStripHeight - 2);
                 const bool enabled = _cycleEnabled || (_cycleMoved && _cycleDrag == CycleDrag::Draw);
-                p.fillRect(ribbon, enabled ? QColor("#E7A536") : QColor("#59472A"));
-                p.setPen(enabled ? QColor("#FFD386") : QColor("#9B7B42"));
+                p.fillRect(ribbon, enabled ? Appearance::skin(QColor("#E7A536")) : Appearance::skin(QColor("#59472A")));
+                p.setPen(enabled ? Appearance::skin(QColor("#FFD386")) : Appearance::skin(QColor("#9B7B42")));
                 p.drawRect(ribbon.adjusted(0, 0, -1, -1));
                 p.drawLine(ribbon.left() + 2, 3, ribbon.left() + 2, cycleStripHeight - 4);
                 p.drawLine(ribbon.right() - 2, 3, ribbon.right() - 2, cycleStripHeight - 4);
             } else {
                 p.setFont(QFont(QStringLiteral("Segoe UI"), 7));
-                p.setPen(QColor("#C4A36B"));
+                p.setPen(Appearance::skin(QColor("#C4A36B")));
                 p.drawText(QRect(headerWidth + 6, 0, width() - headerWidth - 6, cycleStripHeight),
                            Qt::AlignVCenter, tr("Drag to set Cycle"));
                 p.setFont(QFont(QStringLiteral("Segoe UI"), 9, QFont::DemiBold));
             }
         }
-        p.setPen(QColor("#C4CCD9"));
+        p.setPen(Appearance::skin(QColor("#C4CCD9")));
         if (!_file)
             p.drawText(QRect(headerWidth + 12, 0, width() - headerWidth - 12, rulerHeight()),
                        Qt::AlignVCenter, tr("Open a MIDI file"));
@@ -2842,10 +2875,10 @@ private:
             if (_sectionPressed) drawSection(p, _sectionDraft, true);
         }
         if (playheadX >= headerWidth && playheadX < width()) {
-            p.setPen(QPen(QColor("#FFDD75"), 2));
+            p.setPen(QPen(Appearance::skin(QColor("#FFDD75")), 2));
             p.drawLine(playheadX, cycleStripHeight + 12, playheadX, rulerHeight());
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor("#FFDD75"));
+            p.setBrush(Appearance::skin(QColor("#FFDD75")));
             p.drawPolygon(QPolygon{QPoint(playheadX - 8, cycleStripHeight),
                                    QPoint(playheadX + 8, cycleStripHeight),
                                    QPoint(playheadX, cycleStripHeight + 13)});
@@ -3067,7 +3100,7 @@ private:
         const bool valid = loop || _regions.canMoveSelected(_selectedRegionIds, delta);
         p.save();
         p.setClipRect(QRect(headerWidth, rulerHeight(), width() - headerWidth, height() - rulerHeight()));
-        p.setBrush(valid ? QColor(47, 172, 109, 62) : QColor(170, 57, 65, 62));
+        p.setBrush(valid ? Appearance::skin(QColor(47, 172, 109, 62)) : Appearance::skin(QColor(170, 57, 65, 62)));
         p.setPen(QPen(QColor(valid ? "#70E4A0" : "#ED6977"), 2, Qt::DashLine));
         for (int id : _selectedRegionIds) {
             const auto *region = _regions.find(id);
@@ -3923,17 +3956,17 @@ private:
                            bool active, const QColor &accent, int program = -1) {
         p.save();
         p.setRenderHint(QPainter::Antialiasing);
-        p.setPen(QPen(active ? accent.lighter(145) : QColor("#62748A"), 1));
-        p.setBrush(active ? accent : QColor("#344252"));
+        p.setPen(QPen(active ? accent.lighter(145) : Appearance::skin(QColor("#62748A")), 1));
+        p.setBrush(active ? accent : Appearance::skin(QColor("#344252")));
         p.drawRoundedRect(r, 5, 5);
-        p.setPen(QPen(QColor("#F5F8FC"), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setPen(QPen(Appearance::skin(QColor("#F5F8FC")), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.setBrush(Qt::NoBrush);
         p.translate(r.center());
         switch (control) {
         case TrackControl::Instrument:
             p.save();
             p.translate(-2, -3);
-            p.setBackground(QBrush(QColor("#344252")));
+            p.setBackground(QBrush(Appearance::skin(QColor("#344252"))));
             xiv::drawTrackInstrumentIcon(p, program);
             p.restore();
             p.drawPolyline(QPolygonF{QPointF(13, 15), QPointF(17, 19), QPointF(21, 15)});

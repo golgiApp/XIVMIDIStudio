@@ -5,6 +5,11 @@
 #include <QTimer>
 #include <QDateTime>
 #include <QFile>
+#include <algorithm>
+#include <QRegularExpression>
+#include <QEvent>
+#include <QWidget>
+#include <QVariant>
 #include "../tool/ToolButton.h"
 #include "ProtocolWidget.h"
 #include "MatrixWidget.h"
@@ -154,6 +159,14 @@ void Appearance::init(QSettings *settings) {
     // Only the Logic skin and the original (Material Dark) UI are offered; anything else maps to Logic.
     if (_applicationTheme != ThemeLogic && _applicationTheme != ThemeMaterialDark)
         _applicationTheme = ThemeLogic;
+    // Builds before the Logic skin forced "application_theme" to Material Dark on every
+    // launch, and those settings outlive an uninstall (Windows registry). Nobody chose
+    // that value, so switch everyone to Logic once; after that the user's pick persists.
+    if (!settings->value("ui_skin_logic_migrated", false).toBool()) {
+        _applicationTheme = ThemeLogic;
+        settings->setValue("application_theme", static_cast<int>(_applicationTheme));
+        settings->setValue("ui_skin_logic_migrated", true);
+    }
     _smoothPlaybackScrolling = settings->value("rendering/smooth_playback_scroll", false).toBool();
     _accentKeyHighlight = settings->value("accent_key_highlight", false).toBool();
 
@@ -1138,6 +1151,98 @@ QStringList Appearance::availableStyles() {
     return styles;
 }
 
+QColor Appearance::skin(const QColor &color) {
+    if (_applicationTheme != ThemeLogic || !color.isValid()) return color;
+    float h, s, l, a;
+    color.getHslF(&h, &s, &l, &a);
+    const float hueDeg = h < 0 ? -1.0f : h * 360.0f;
+    QColor out;
+    if (s < 0.30f || l > 0.85f || l < 0.08f || hueDeg < 0) {
+        // Chrome grey (or near white/black): Logic's neutral graphite, a touch lighter.
+        out = QColor::fromHslF(240.0f / 360.0f, 0.03f, std::min(1.0f, l * 1.06f + 0.01f), a);
+    } else if (hueDeg >= 190.0f && hueDeg <= 232.0f) {
+        // Blue accent: Logic blue hue, same saturation and lightness.
+        out = QColor::fromHslF(214.0f / 360.0f, s, l, a);
+    } else {
+        return color;
+    }
+    return out;
+}
+
+QString Appearance::skinStyleSheet(const QString &styleSheet) {
+    if (_applicationTheme != ThemeLogic || styleSheet.isEmpty()) return styleSheet;
+    static const QRegularExpression colorRe(
+        QStringLiteral("#([0-9A-Fa-f]{6})(?![0-9A-Za-z_])|rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)\\s*(?:,\\s*([0-9.]+)\\s*)?\\)"));
+    QString out;
+    out.reserve(styleSheet.size());
+    qsizetype last = 0;
+    auto it = colorRe.globalMatch(styleSheet);
+    while (it.hasNext()) {
+        const QRegularExpressionMatch m = it.next();
+        out += QStringView(styleSheet).mid(last, m.capturedStart() - last);
+        if (m.capturedLength(1) > 0) {
+            out += skin(QColor(QLatin1Char('#') + m.captured(1))).name(QColor::HexRgb).toUpper();
+        } else {
+            QColor c(m.captured(2).toInt(), m.captured(3).toInt(), m.captured(4).toInt());
+            const QColor mapped = skin(c);
+            if (m.capturedLength(5) > 0) {
+                out += QStringLiteral("rgba(%1, %2, %3, %4)").arg(mapped.red()).arg(mapped.green())
+                           .arg(mapped.blue()).arg(m.captured(5));
+            } else {
+                out += QStringLiteral("rgb(%1, %2, %3)").arg(mapped.red()).arg(mapped.green()).arg(mapped.blue());
+            }
+        }
+        last = m.capturedEnd();
+    }
+    out += QStringView(styleSheet).mid(last);
+    return out;
+}
+
+// Re-skins a widget's own stylesheet. The unskinned original is kept in a dynamic
+// property so switching back to Classic restores it exactly.
+static void skinWidgetStyleSheet(QWidget *w, bool force) {
+    const QString current = w->styleSheet();
+    const QVariant applied = w->property("xivSkinApplied");
+    QString original;
+    if (applied.isValid() && current == applied.toString()) {
+        if (!force) return;
+        original = w->property("xivSkinOriginal").toString();
+    } else {
+        if (current.isEmpty()) return;
+        original = current;  // set (or replaced) by application code
+    }
+    const QString skinned = Appearance::skinStyleSheet(original);
+    w->setProperty("xivSkinOriginal", original);
+    w->setProperty("xivSkinApplied", skinned);
+    if (skinned != current) w->setStyleSheet(skinned);
+}
+
+namespace {
+class SkinEventFilter : public QObject {
+public:
+    using QObject::QObject;
+    bool eventFilter(QObject *obj, QEvent *event) override {
+        const QEvent::Type t = event->type();
+        if ((t == QEvent::StyleChange || t == QEvent::Show) && obj->isWidgetType() && !_busy) {
+            _busy = true;
+            skinWidgetStyleSheet(static_cast<QWidget *>(obj), false);
+            _busy = false;
+        }
+        return false;
+    }
+private:
+    bool _busy = false;
+};
+}
+
+void Appearance::applySkinToAllWidgets() {
+    const auto widgets = QApplication::allWidgets();
+    for (QWidget *w : widgets) {
+        skinWidgetStyleSheet(w, true);
+        w->update();
+    }
+}
+
 void Appearance::applyStyle() {
     QApplication *app = qobject_cast<QApplication *>(QApplication::instance());
     if (!app) return;
@@ -1223,6 +1328,14 @@ void Appearance::applyStyle() {
         }
         app->setStyleSheet(buttonStyleSheet);
     }
+
+    // Keep hard-coded widget stylesheets in step with the active skin.
+    static SkinEventFilter *s_skinFilter = nullptr;
+    if (!s_skinFilter) {
+        s_skinFilter = new SkinEventFilter(app);
+        app->installEventFilter(s_skinFilter);
+    }
+    applySkinToAllWidgets();
 
 #ifdef Q_OS_WIN
     // Install event filter to catch new dialogs/windows if not already installed
@@ -1342,531 +1455,531 @@ bool Appearance::shouldUseDarkMode() {
 // Color scheme methods
 QColor Appearance::backgroundColor() {
     if (shouldUseDarkMode()) {
-        return QColor(45, 45, 45); // Dark gray
+        return skin(QColor(45, 45, 45)); // Dark gray
     }
-    return Qt::darkGray; // Original Qt color for light mode
+    return skin(Qt::darkGray); // Original Qt color for light mode
 }
 
 QColor Appearance::backgroundShade() {
     if (shouldUseDarkMode()) {
-        return QColor(60, 60, 60); // Dark gray shade
+        return skin(QColor(60, 60, 60)); // Dark gray shade
     }
-    return Qt::lightGray; // Original Qt color for light mode
+    return skin(Qt::lightGray); // Original Qt color for light mode
 }
 
 QColor Appearance::foregroundColor() {
     if (shouldUseDarkMode()) {
-        return QColor(255, 255, 255); // White
+        return skin(QColor(255, 255, 255)); // White
     }
-    return Qt::black; // Original Qt color for light mode
+    return skin(Qt::black); // Original Qt color for light mode
 }
 
 QColor Appearance::lightGrayColor() {
     if (shouldUseDarkMode()) {
-        return QColor(150, 150, 150); // Light gray for dark mode
+        return skin(QColor(150, 150, 150)); // Light gray for dark mode
     }
-    return Qt::lightGray; // Original Qt color for light mode
+    return skin(Qt::lightGray); // Original Qt color for light mode
 }
 
 QColor Appearance::darkGrayColor() {
     if (shouldUseDarkMode()) {
-        return QColor(100, 100, 100); // Dark gray for dark mode
+        return skin(QColor(100, 100, 100)); // Dark gray for dark mode
     }
-    return Qt::darkGray; // Original Qt color for light mode
+    return skin(Qt::darkGray); // Original Qt color for light mode
 }
 
 QColor Appearance::grayColor() {
     if (shouldUseDarkMode()) {
-        return QColor(128, 128, 128); // Medium gray for dark mode
+        return skin(QColor(128, 128, 128)); // Medium gray for dark mode
     }
-    return Qt::gray; // Original Qt color for light mode
+    return skin(Qt::gray); // Original Qt color for light mode
 }
 
 QColor Appearance::pianoWhiteKeyColor() {
     if (_applicationTheme == ThemeLogic) {
-        return QColor(62, 62, 65);
+        return skin(QColor(62, 62, 65));
     }
     if (_applicationTheme == ThemeMaterialDark) {
-        return QColor(55, 55, 58);
+        return skin(QColor(55, 55, 58));
     }
     if (_applicationTheme == ThemeAMOLED) {
-        return QColor(35, 35, 35);
+        return skin(QColor(35, 35, 35));
     }
     if (_applicationTheme == ThemeNord) {
-        return QColor(76, 86, 106); // nord3
+        return skin(QColor(76, 86, 106)); // nord3
     }
     if (shouldUseDarkMode()) {
-        return QColor(120, 120, 120); // Darker gray for dark mode
+        return skin(QColor(120, 120, 120)); // Darker gray for dark mode
     }
-    return Qt::white;
+    return skin(Qt::white);
 }
 
 QColor Appearance::pianoBlackKeyColor() {
     if (_applicationTheme == ThemeLogic) {
-        return QColor(24, 24, 26);
+        return skin(QColor(24, 24, 26));
     }
     if (_applicationTheme == ThemeMaterialDark) {
-        return QColor(22, 22, 25);
+        return skin(QColor(22, 22, 25));
     }
     if (_applicationTheme == ThemeAMOLED) {
-        return QColor(0, 0, 0);
+        return skin(QColor(0, 0, 0));
     }
     if (_applicationTheme == ThemeNord) {
-        return QColor(46, 52, 64); // nord0
+        return skin(QColor(46, 52, 64)); // nord0
     }
     if (shouldUseDarkMode()) {
-        return Qt::black; // Keep black keys black in dark mode
+        return skin(Qt::black); // Keep black keys black in dark mode
     }
-    return Qt::black;
+    return skin(Qt::black);
 }
 
 QColor Appearance::pianoWhiteKeyHoverColor() {
     if (_applicationTheme == ThemeLogic) {
-        return QColor(80, 80, 84);
+        return skin(QColor(80, 80, 84));
     }
     if (_applicationTheme == ThemeMaterialDark) {
-        return QColor(70, 70, 75);
+        return skin(QColor(70, 70, 75));
     }
     if (_applicationTheme == ThemeAMOLED) {
-        return QColor(50, 50, 50);
+        return skin(QColor(50, 50, 50));
     }
     if (_applicationTheme == ThemeNord) {
-        return QColor(94, 105, 122);
+        return skin(QColor(94, 105, 122));
     }
     if (shouldUseDarkMode()) {
-        return QColor(100, 100, 100); // Dark gray for hover in dark mode
+        return skin(QColor(100, 100, 100)); // Dark gray for hover in dark mode
     }
-    return Qt::darkGray; // Original Qt color for light mode
+    return skin(Qt::darkGray); // Original Qt color for light mode
 }
 
 QColor Appearance::pianoBlackKeyHoverColor() {
     if (_applicationTheme == ThemeLogic) {
-        return QColor(46, 46, 49);
+        return skin(QColor(46, 46, 49));
     }
     if (_applicationTheme == ThemeMaterialDark) {
-        return QColor(45, 45, 48);
+        return skin(QColor(45, 45, 48));
     }
     if (_applicationTheme == ThemeAMOLED) {
-        return QColor(30, 30, 30);
+        return skin(QColor(30, 30, 30));
     }
     if (_applicationTheme == ThemeNord) {
-        return QColor(67, 76, 94); // nord2
+        return skin(QColor(67, 76, 94)); // nord2
     }
     if (shouldUseDarkMode()) {
-        return QColor(150, 150, 150); // Light gray for hover in dark mode
+        return skin(QColor(150, 150, 150)); // Light gray for hover in dark mode
     }
-    return Qt::lightGray; // Original Qt color for light mode
+    return skin(Qt::lightGray); // Original Qt color for light mode
 }
 
 QColor Appearance::pianoWhiteKeySelectedColor() {
     if (_applicationTheme == ThemeLogic) {
-        return QColor(92, 96, 104);
+        return skin(QColor(92, 96, 104));
     }
     if (_applicationTheme == ThemeMaterialDark) {
-        return QColor(80, 85, 90);
+        return skin(QColor(80, 85, 90));
     }
     if (_applicationTheme == ThemeAMOLED) {
-        return QColor(60, 60, 60);
+        return skin(QColor(60, 60, 60));
     }
     if (_applicationTheme == ThemeNord) {
-        return QColor(110, 125, 145);
+        return skin(QColor(110, 125, 145));
     }
     if (shouldUseDarkMode()) {
-        return QColor(150, 150, 150); // Light gray for selected in dark mode
+        return skin(QColor(150, 150, 150)); // Light gray for selected in dark mode
     }
-    return Qt::lightGray; // Original Qt color for light mode
+    return skin(Qt::lightGray); // Original Qt color for light mode
 }
 
 QColor Appearance::pianoBlackKeySelectedColor() {
     if (_applicationTheme == ThemeLogic) {
-        return QColor(58, 60, 66);
+        return skin(QColor(58, 60, 66));
     }
     if (_applicationTheme == ThemeMaterialDark) {
-        return QColor(50, 50, 55);
+        return skin(QColor(50, 50, 55));
     }
     if (_applicationTheme == ThemeAMOLED) {
-        return QColor(35, 35, 35);
+        return skin(QColor(35, 35, 35));
     }
     if (_applicationTheme == ThemeNord) {
-        return QColor(76, 86, 106); // nord3
+        return skin(QColor(76, 86, 106)); // nord3
     }
     if (shouldUseDarkMode()) {
-        return QColor(100, 100, 100); // Dark gray for selected in dark mode
+        return skin(QColor(100, 100, 100)); // Dark gray for selected in dark mode
     }
-    return Qt::darkGray; // Original Qt color for light mode
+    return skin(Qt::darkGray); // Original Qt color for light mode
 }
 
 QColor Appearance::pianoWhiteKeyActiveColor() {
-    if (_applicationTheme == ThemeSakura) return QColor(255, 160, 180); // Matches Sakura palette Highlight pink
-    if (_applicationTheme == ThemeNord) return QColor(129, 161, 193); // nord9 — matches palette Highlight/Accent
-    if (_applicationTheme == ThemeAMOLED) return QColor(230, 126, 34); // AMOLED orange
-    if (_applicationTheme == ThemeMaterialDark) return QColor(4, 185, 127); // Material green
-    if (_applicationTheme == ThemeAiry) return QColor(150, 200, 255); // Airy blue
-    if (_applicationTheme == ThemeLogic) return QColor(61, 130, 222); // Logic blue
+    if (_applicationTheme == ThemeSakura) return skin(QColor(255, 160, 180)); // Matches Sakura palette Highlight pink
+    if (_applicationTheme == ThemeNord) return skin(QColor(129, 161, 193)); // nord9 — matches palette Highlight/Accent
+    if (_applicationTheme == ThemeAMOLED) return skin(QColor(230, 126, 34)); // AMOLED orange
+    if (_applicationTheme == ThemeMaterialDark) return skin(QColor(4, 185, 127)); // Material green
+    if (_applicationTheme == ThemeAiry) return skin(QColor(150, 200, 255)); // Airy blue
+    if (_applicationTheme == ThemeLogic) return skin(QColor(61, 130, 222)); // Logic blue
     
     if (shouldUseDarkMode()) {
-        return QColor(60, 70, 90); // Matches programEventHighlightColor (meta area blue row)
+        return skin(QColor(60, 70, 90)); // Matches programEventHighlightColor (meta area blue row)
     }
-    return QColor(194, 230, 255); // Matches stripNormalColor (darker strip row)
+    return skin(QColor(194, 230, 255)); // Matches stripNormalColor (darker strip row)
 }
 
 QColor Appearance::pianoBlackKeyActiveColor() {
-    if (_applicationTheme == ThemeSakura) return QColor(255, 150, 175); // Deeper accent pink (softened)
-    if (_applicationTheme == ThemeNord) return QColor(94, 129, 172); // nord10 — darker blue accent
-    if (_applicationTheme == ThemeAMOLED) return QColor(210, 100, 20); // Darker orange
-    if (_applicationTheme == ThemeMaterialDark) return QColor(0, 150, 100); // Darker green
-    if (_applicationTheme == ThemeAiry) return QColor(120, 180, 255); // Slightly darker airy blue
-    if (_applicationTheme == ThemeLogic) return QColor(45, 105, 190); // Darker Logic blue
+    if (_applicationTheme == ThemeSakura) return skin(QColor(255, 150, 175)); // Deeper accent pink (softened)
+    if (_applicationTheme == ThemeNord) return skin(QColor(94, 129, 172)); // nord10 — darker blue accent
+    if (_applicationTheme == ThemeAMOLED) return skin(QColor(210, 100, 20)); // Darker orange
+    if (_applicationTheme == ThemeMaterialDark) return skin(QColor(0, 150, 100)); // Darker green
+    if (_applicationTheme == ThemeAiry) return skin(QColor(120, 180, 255)); // Slightly darker airy blue
+    if (_applicationTheme == ThemeLogic) return skin(QColor(45, 105, 190)); // Darker Logic blue
 
     if (shouldUseDarkMode()) {
-        return QColor(45, 55, 70); // Matches programEventNormalColor (meta area dark blue row)
+        return skin(QColor(45, 55, 70)); // Matches programEventNormalColor (meta area dark blue row)
     }
-    return QColor(170, 210, 245); // Slightly darker strip color for contrast
+    return skin(QColor(170, 210, 245)); // Slightly darker strip color for contrast
 }
 
 QColor Appearance::stripHighlightColor() {
     if (_applicationTheme == ThemeSakura) {
-        return QColor(255, 245, 250); // Alternating subtle pink (Lighter)
+        return skin(QColor(255, 245, 250)); // Alternating subtle pink (Lighter)
     }
     if (_applicationTheme == ThemeNord) {
-        return QColor(67, 76, 94); // nord2
+        return skin(QColor(67, 76, 94)); // nord2
     }
     if (_applicationTheme == ThemeMaterialDark) {
-        return QColor(40, 40, 40); // Material dark alternate
+        return skin(QColor(40, 40, 40)); // Material dark alternate
     }
     if (_applicationTheme == ThemeAMOLED) {
-        return QColor(24, 24, 24); // Slightly brighter for visible alternation
+        return skin(QColor(24, 24, 24)); // Slightly brighter for visible alternation
     }
     if (shouldUseDarkMode()) {
-        return QColor(70, 70, 70); // Dark gray
+        return skin(QColor(70, 70, 70)); // Dark gray
     }
-    return QColor(234, 246, 255); // Light blue
+    return skin(QColor(234, 246, 255)); // Light blue
 }
 
 QColor Appearance::stripNormalColor() {
     if (_applicationTheme == ThemeSakura) {
-        return QColor(255, 235, 245); // Alternating subtle pink (Darker)
+        return skin(QColor(255, 235, 245)); // Alternating subtle pink (Darker)
     }
     if (_applicationTheme == ThemeNord) {
-        return QColor(59, 66, 82); // nord1
+        return skin(QColor(59, 66, 82)); // nord1
     }
     if (_applicationTheme == ThemeMaterialDark) {
-        return QColor(30, 29, 35); // Material dark background
+        return skin(QColor(30, 29, 35)); // Material dark background
     }
     if (_applicationTheme == ThemeAMOLED) {
-        return QColor(0, 0, 0); // Pure black
+        return skin(QColor(0, 0, 0)); // Pure black
     }
     if (shouldUseDarkMode()) {
-        return QColor(55, 55, 55); // Darker gray
+        return skin(QColor(55, 55, 55)); // Darker gray
     }
-    return QColor(194, 230, 255); // Light blue (original color)
+    return skin(QColor(194, 230, 255)); // Light blue (original color)
 }
 
 QColor Appearance::rangeLineColor() {
     if (_applicationTheme == ThemeSakura) {
-        return QColor(230, 210, 255); // Pastel purple for C3/C6
+        return skin(QColor(230, 210, 255)); // Pastel purple for C3/C6
     }
     if (_applicationTheme == ThemeNord) {
-        return QColor(129, 161, 193); // nord9 (highlighted C3/C6)
+        return skin(QColor(129, 161, 193)); // nord9 (highlighted C3/C6)
     }
     if (shouldUseDarkMode()) {
-        return QColor(120, 105, 85); // Brighter cream for dark mode
+        return skin(QColor(120, 105, 85)); // Brighter cream for dark mode
     }
-    return QColor(255, 239, 194); // Light cream
+    return skin(QColor(255, 239, 194)); // Light cream
 }
 
 QColor Appearance::velocityBackgroundColor() {
     if (_applicationTheme == ThemeSakura) {
-        return QColor(255, 245, 250); // Very light pink
+        return skin(QColor(255, 245, 250)); // Very light pink
     }
     if (_applicationTheme == ThemeNord) {
-        return QColor(46, 52, 64); // nord0
+        return skin(QColor(46, 52, 64)); // nord0
     }
     if (_applicationTheme == ThemeMaterialDark) {
-        return QColor(34, 34, 34); // Slightly lighter than background
+        return skin(QColor(34, 34, 34)); // Slightly lighter than background
     }
     if (_applicationTheme == ThemeAMOLED) {
-        return QColor(10, 10, 10);
+        return skin(QColor(10, 10, 10));
     }
     if (shouldUseDarkMode()) {
-        return QColor(60, 75, 85); // Dark blue-gray
+        return skin(QColor(60, 75, 85)); // Dark blue-gray
     }
-    return QColor(234, 246, 255); // Light blue
+    return skin(QColor(234, 246, 255)); // Light blue
 }
 
 QColor Appearance::velocityGridColor() {
     if (_applicationTheme == ThemeSakura) {
-        return QColor(255, 220, 230); // Pink grid
+        return skin(QColor(255, 220, 230)); // Pink grid
     }
     if (_applicationTheme == ThemeNord) {
-        return QColor(67, 76, 94); // nord2
+        return skin(QColor(67, 76, 94)); // nord2
     }
     if (_applicationTheme == ThemeMaterialDark) {
-        return QColor(50, 50, 50); // Gray grid
+        return skin(QColor(50, 50, 50)); // Gray grid
     }
     if (_applicationTheme == ThemeAMOLED) {
-        return QColor(40, 40, 40); // Dark gray grid
+        return skin(QColor(40, 40, 40)); // Dark gray grid
     }
     if (shouldUseDarkMode()) {
-        return QColor(80, 95, 105); // Lighter blue-gray
+        return skin(QColor(80, 95, 105)); // Lighter blue-gray
     }
-    return QColor(194, 230, 255); // Light blue
+    return skin(QColor(194, 230, 255)); // Light blue
 }
 
 QColor Appearance::systemTextColor() {
     if (shouldUseDarkMode()) {
-        return foregroundColor(); // Use main foreground color
+        return skin(foregroundColor()); // Use main foreground color
     }
-    return QApplication::palette().windowText().color();
+    return skin(QApplication::palette().windowText().color());
 }
 
 QColor Appearance::systemWindowColor() {
     if (_applicationTheme == ThemeSakura) {
-        return QColor(255, 235, 245); // Muted pink background for measure timeline
+        return skin(QColor(255, 235, 245)); // Muted pink background for measure timeline
     }
     if (_applicationTheme == ThemeNord) {
-        return QColor(46, 52, 64); // nord0
+        return skin(QColor(46, 52, 64)); // nord0
     }
     if (_applicationTheme == ThemeMaterialDark) {
-        return QColor(30, 29, 35); // Material dark background
+        return skin(QColor(30, 29, 35)); // Material dark background
     }
     if (_applicationTheme == ThemeAMOLED) {
-        return QColor(0, 0, 0); // Pure black
+        return skin(QColor(0, 0, 0)); // Pure black
     }
     if (shouldUseDarkMode()) {
-        return QColor(35, 35, 35); // Darker background for time area in dark mode
+        return skin(QColor(35, 35, 35)); // Darker background for time area in dark mode
     }
-    return QApplication::palette().window().color(); // Original system window color
+    return skin(QApplication::palette().window().color()); // Original system window color
 }
 
 QColor Appearance::infoBoxBackgroundColor() {
     if (shouldUseDarkMode()) {
-        return QColor(60, 60, 60); // Dark gray
+        return skin(QColor(60, 60, 60)); // Dark gray
     }
-    return Qt::white;
+    return skin(Qt::white);
 }
 
 QColor Appearance::infoBoxTextColor() {
     if (shouldUseDarkMode()) {
-        return QColor(200, 200, 200); // Light gray
+        return skin(QColor(200, 200, 200)); // Light gray
     }
-    return Qt::gray;
+    return skin(Qt::gray);
 }
 
 QColor Appearance::toolbarBackgroundColor() {
     if (shouldUseDarkMode()) {
-        return QColor(70, 70, 70); // Dark gray
+        return skin(QColor(70, 70, 70)); // Dark gray
     }
-    return Qt::white;
+    return skin(Qt::white);
 }
 
 QColor Appearance::borderColor() {
     if (shouldUseDarkMode()) {
-        return QColor(80, 80, 80); // Darker gray for dark mode (matches darker track colors)
+        return skin(QColor(80, 80, 80)); // Darker gray for dark mode (matches darker track colors)
     }
-    return Qt::gray;
+    return skin(Qt::gray);
 }
 
 QColor Appearance::borderColorAlt() {
     if (shouldUseDarkMode()) {
-        return QColor(100, 100, 100); // Medium gray for dark mode
+        return skin(QColor(100, 100, 100)); // Medium gray for dark mode
     }
-    return Qt::lightGray;
+    return skin(Qt::lightGray);
 }
 
 QColor Appearance::selectionBorderColor() {
     if (shouldUseDarkMode()) {
-        return QColor(80, 80, 80); // Darker gray for dark mode (matches main border)
+        return skin(QColor(80, 80, 80)); // Darker gray for dark mode (matches main border)
     }
-    return Qt::lightGray; // Original light gray for light mode
+    return skin(Qt::lightGray); // Original light gray for light mode
 }
 
 QColor Appearance::errorColor() {
     if (shouldUseDarkMode()) {
-        return QColor(200, 80, 80); // Lighter red for dark mode
+        return skin(QColor(200, 80, 80)); // Lighter red for dark mode
     }
-    return Qt::red;
+    return skin(Qt::red);
 }
 
 QColor Appearance::cursorLineColor() {
     if (shouldUseDarkMode()) {
-        return QColor(150, 150, 150); // Light gray for dark mode
+        return skin(QColor(150, 150, 150)); // Light gray for dark mode
     }
-    return Qt::darkGray; // Original Qt color for light mode
+    return skin(Qt::darkGray); // Original Qt color for light mode
 }
 
 QColor Appearance::cursorTriangleColor() {
     if (_applicationTheme == ThemeMaterialDark) {
-        return QColor(4, 185, 127, 80); // Material green accent
+        return skin(QColor(4, 185, 127, 80)); // Material green accent
     }
     if (_applicationTheme == ThemeAMOLED) {
-        return QColor(230, 126, 34, 80); // AMOLED orange accent
+        return skin(QColor(230, 126, 34, 80)); // AMOLED orange accent
     }
     if (_applicationTheme == ThemeNord) {
-        return QColor(129, 161, 193, 80); // nord9 accent
+        return skin(QColor(129, 161, 193, 80)); // nord9 accent
     }
     if (shouldUseDarkMode()) {
-        return QColor(80, 95, 105); // Dark blue-gray for dark mode
+        return skin(QColor(80, 95, 105)); // Dark blue-gray for dark mode
     }
-    return QColor(194, 230, 255); // Light blue for light mode
+    return skin(QColor(194, 230, 255)); // Light blue for light mode
 }
 
 QColor Appearance::tempoToolHighlightColor() {
     if (shouldUseDarkMode()) {
-        return QColor(100, 100, 100); // Medium gray for dark mode
+        return skin(QColor(100, 100, 100)); // Medium gray for dark mode
     }
-    return Qt::lightGray; // Original Qt color for light mode
+    return skin(Qt::lightGray); // Original Qt color for light mode
 }
 
 QColor Appearance::measureToolHighlightColor() {
     if (shouldUseDarkMode()) {
-        return QColor(100, 100, 100); // Medium gray for dark mode
+        return skin(QColor(100, 100, 100)); // Medium gray for dark mode
     }
-    return Qt::lightGray; // Original Qt color for light mode
+    return skin(Qt::lightGray); // Original Qt color for light mode
 }
 
 QColor Appearance::timeSignatureToolHighlightColor() {
     if (shouldUseDarkMode()) {
-        return QColor(100, 100, 100); // Medium gray for dark mode
+        return skin(QColor(100, 100, 100)); // Medium gray for dark mode
     }
-    return Qt::lightGray; // Original Qt color for light mode
+    return skin(Qt::lightGray); // Original Qt color for light mode
 }
 
 QColor Appearance::pianoKeyLineHighlightColor() {
     if (shouldUseDarkMode()) {
-        return QColor(80, 120, 160, 80); // Much brighter blue with higher opacity for dark mode
+        return skin(QColor(80, 120, 160, 80)); // Much brighter blue with higher opacity for dark mode
     }
-    return QColor(0, 0, 100, 40); // Blue with transparency for light mode (original)
+    return skin(QColor(0, 0, 100, 40)); // Blue with transparency for light mode (original)
 }
 
 QColor Appearance::measureTextColor() {
     if (_applicationTheme == ThemeMaterialDark) {
-        return QColor(180, 190, 200);
+        return skin(QColor(180, 190, 200));
     }
     if (_applicationTheme == ThemeAMOLED) {
-        return QColor(160, 165, 170);
+        return skin(QColor(160, 165, 170));
     }
     if (_applicationTheme == ThemeNord) {
-        return QColor(216, 222, 233); // nord4
+        return skin(QColor(216, 222, 233)); // nord4
     }
     if (shouldUseDarkMode()) {
-        return QColor(200, 200, 200); // Light gray for dark mode
+        return skin(QColor(200, 200, 200)); // Light gray for dark mode
     }
-    return Qt::white; // White text on measure bars (original)
+    return skin(Qt::white); // White text on measure bars (original)
 }
 
 QColor Appearance::measureBarColor() {
     if (_applicationTheme == ThemeSakura) {
-        return QColor(255, 182, 193); // Light pink
+        return skin(QColor(255, 182, 193)); // Light pink
     }
     if (_applicationTheme == ThemeNord) {
-        return QColor(76, 86, 106); // nord3
+        return skin(QColor(76, 86, 106)); // nord3
     }
     if (_applicationTheme == ThemeMaterialDark) {
-        return QColor(55, 55, 60);
+        return skin(QColor(55, 55, 60));
     }
     if (_applicationTheme == ThemeAMOLED) {
-        return QColor(35, 35, 35);
+        return skin(QColor(35, 35, 35));
     }
     if (shouldUseDarkMode()) {
-        return QColor(100, 100, 100); // Medium gray for dark mode
+        return skin(QColor(100, 100, 100)); // Medium gray for dark mode
     }
-    return Qt::lightGray; // Original measure bar color
+    return skin(Qt::lightGray); // Original measure bar color
 }
 
 QColor Appearance::measureLineColor() {
     if (_applicationTheme == ThemeSakura) {
-        return QColor(255, 105, 180); // Hot pink
+        return skin(QColor(255, 105, 180)); // Hot pink
     }
     if (_applicationTheme == ThemeNord) {
-        return QColor(136, 192, 208); // nord8
+        return skin(QColor(136, 192, 208)); // nord8
     }
     if (_applicationTheme == ThemeMaterialDark) {
-        return QColor(80, 85, 90);
+        return skin(QColor(80, 85, 90));
     }
     if (_applicationTheme == ThemeAMOLED) {
-        return QColor(65, 65, 65);
+        return skin(QColor(65, 65, 65));
     }
     if (shouldUseDarkMode()) {
-        return QColor(120, 120, 120); // Medium gray for dark mode
+        return skin(QColor(120, 120, 120)); // Medium gray for dark mode
     }
-    return Qt::gray; // Original measure line color
+    return skin(Qt::gray); // Original measure line color
 }
 
 QColor Appearance::timelineGridColor() {
     if (_applicationTheme == ThemeSakura) {
-        return QColor(255, 215, 230); // Light pink grid
+        return skin(QColor(255, 215, 230)); // Light pink grid
     }
     if (_applicationTheme == ThemeNord) {
-        return QColor(100, 112, 128); // Brighter than nord2 for visible grid lines
+        return skin(QColor(100, 112, 128)); // Brighter than nord2 for visible grid lines
     }
     if (_applicationTheme == ThemeMaterialDark) {
-        return QColor(70, 70, 70); // Brighter grid against dark strips
+        return skin(QColor(70, 70, 70)); // Brighter grid against dark strips
     }
     if (_applicationTheme == ThemeAMOLED) {
-        return QColor(50, 50, 50); // Visible grid against black strips
+        return skin(QColor(50, 50, 50)); // Visible grid against black strips
     }
     if (shouldUseDarkMode()) {
-        return QColor(100, 100, 100); // Medium gray for dark mode
+        return skin(QColor(100, 100, 100)); // Medium gray for dark mode
     }
-    return Qt::lightGray; // Original timeline grid color
+    return skin(Qt::lightGray); // Original timeline grid color
 }
 
 QColor Appearance::playbackCursorColor() {
     if (shouldUseDarkMode()) {
-        return QColor(200, 80, 80); // More muted red for dark mode
+        return skin(QColor(200, 80, 80)); // More muted red for dark mode
     }
-    return Qt::red; // Original red playback cursor
+    return skin(Qt::red); // Original red playback cursor
 }
 
 QColor Appearance::recordingIndicatorColor() {
     if (shouldUseDarkMode()) {
-        return QColor(255, 100, 100); // Lighter red for dark mode
+        return skin(QColor(255, 100, 100)); // Lighter red for dark mode
     }
-    return Qt::red; // Original red recording indicator
+    return skin(Qt::red); // Original red recording indicator
 }
 
 QColor Appearance::programEventHighlightColor() {
     if (_applicationTheme == ThemeSakura) {
-        return QColor(240, 228, 245); // Lilac — clearly distinct from pink note strips
+        return skin(QColor(240, 228, 245)); // Lilac — clearly distinct from pink note strips
     }
     if (_applicationTheme == ThemeNord) {
-        return QColor(59, 66, 82); // nord1 (creates distinct separation from matrix)
+        return skin(QColor(59, 66, 82)); // nord1 (creates distinct separation from matrix)
     }
     if (_applicationTheme == ThemeMaterialDark) {
-        return QColor(28, 28, 28);
+        return skin(QColor(28, 28, 28));
     }
     if (_applicationTheme == ThemeAMOLED) {
-        return QColor(12, 16, 22); // Dark blue-tinted — distinct from pure gray/black strips
+        return skin(QColor(12, 16, 22)); // Dark blue-tinted — distinct from pure gray/black strips
     }
     if (shouldUseDarkMode()) {
-        return QColor(60, 70, 90); // Darker blue for dark mode (different from strip)
+        return skin(QColor(60, 70, 90)); // Darker blue for dark mode (different from strip)
     }
-    return QColor(234, 246, 255); // Light blue (original)
+    return skin(QColor(234, 246, 255)); // Light blue (original)
 }
 
 QColor Appearance::programEventNormalColor() {
     if (_applicationTheme == ThemeSakura) {
-        return QColor(232, 218, 238); // Deeper lilac — clearly distinct from pink note strips
+        return skin(QColor(232, 218, 238)); // Deeper lilac — clearly distinct from pink note strips
     }
     if (_applicationTheme == ThemeNord) {
-        return QColor(46, 52, 64); // nord0 (creates distinct separation from matrix)
+        return skin(QColor(46, 52, 64)); // nord0 (creates distinct separation from matrix)
     }
     if (_applicationTheme == ThemeMaterialDark) {
-        return QColor(22, 22, 22);
+        return skin(QColor(22, 22, 22));
     }
     if (_applicationTheme == ThemeAMOLED) {
-        return QColor(6, 10, 16); // Darker blue-tinted — distinct from pure gray/black strips
+        return skin(QColor(6, 10, 16)); // Darker blue-tinted — distinct from pure gray/black strips
     }
     if (shouldUseDarkMode()) {
-        return QColor(45, 55, 70); // Darker blue-gray for dark mode (different from strip)
+        return skin(QColor(45, 55, 70)); // Darker blue-gray for dark mode (different from strip)
     }
-    return QColor(194, 194, 194); // Light gray (original)
+    return skin(QColor(194, 194, 194)); // Light gray (original)
 }
 
 QColor Appearance::noteSelectionColor() {
     // Use the same selection color in both light and dark mode
-    return Qt::darkBlue;
+    return skin(Qt::darkBlue);
 }
 
 QPixmap Appearance::adjustIconForDarkMode(const QPixmap &original, const QString &iconName) {

@@ -3,7 +3,9 @@
 
 Usage: python3 scripts/generate_icons.py   (needs Pillow)
 Outputs: run_environment/graphics/{icon,midieditor}.png, manual/midieditor.png,
-         run_environment/graphics/xivmidistudio.svg, midieditor.ico, midieditor.icns
+         run_environment/graphics/xivmidistudio.svg, midieditor.ico, midieditor.icns,
+         run_environment/midieditor.ico, scripts/packaging/windows/{midieditor.png,package.png,midieditor.ico},
+         scripts/packaging/debian/{midieditor.png,logo48.png}
 """
 from pathlib import Path
 from PIL import Image, ImageDraw
@@ -75,9 +77,16 @@ def main():
         render(128).save(p)
     (gfx / "xivmidistudio.svg").write_text(svg())
     sizes = [16, 24, 32, 48, 64, 128, 256]
-    render(256).save(ROOT / "midieditor.ico", sizes=[(s, s) for s in sizes],
-                     append_images=[render(s) for s in sizes if s != 256])
+    win = ROOT / "scripts" / "packaging" / "windows"
+    deb = ROOT / "scripts" / "packaging" / "debian"
+    for ico in (ROOT / "midieditor.ico", ROOT / "run_environment" / "midieditor.ico", win / "midieditor.ico"):
+        render(256).save(ico, sizes=[(s, s) for s in sizes],
+                         append_images=[render(s) for s in sizes if s != 256])
     big.save(ROOT / "midieditor.icns")
+    render(64).save(win / "midieditor.png")      # installer logo
+    render(256).save(win / "package.png")        # installer window icon
+    render(48).save(deb / "midieditor.png")
+    render(48).save(deb / "logo48.png")
     print("icons written")
 
 

@@ -3,6 +3,7 @@
 
 #include <QIconEngine>
 #include <QPainter>
+#include "Appearance.h"
 #include <QPainterPath>
 #include <QWidget>
 
@@ -16,7 +17,7 @@ inline void paintControlIcon(QPainter &p, const QRect &rect, ControlIcon kind) {
     p.translate(rect.center());
     const qreal scale = qMin(rect.width(), rect.height()) / 24.0;
     p.scale(scale, scale);
-    p.setPen(QPen(QColor("#F5F8FC"), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setPen(QPen(Appearance::skin(QColor("#F5F8FC")), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     p.setBrush(Qt::NoBrush);
     if (kind == ControlIcon::Height || kind == ControlIcon::Width) {
         if (kind == ControlIcon::Width) p.rotate(90);
