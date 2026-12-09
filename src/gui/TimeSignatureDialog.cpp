@@ -16,6 +16,7 @@
 #include "../MidiEvent/TimeSignatureEvent.h"
 #include "../protocol/Protocol.h"
 #include "../midi/MidiChannel.h"
+#include "Appearance.h"
 
 TimeSignatureDialog::TimeSignatureDialog(MidiFile *file, int measure, int measureStartTick, QWidget *parent) : QDialog(parent) {
     _measure = measure;
@@ -25,11 +26,11 @@ TimeSignatureDialog::TimeSignatureDialog(MidiFile *file, int measure, int measur
     setMinimumWidth(550);
     setMaximumHeight(450);
     setWindowTitle(tr("Change Meter"));
-    setWindowIcon(QIcon(":/run_environment/graphics/icon.png"));
+    setWindowIcon(Appearance::appIcon());
     QGridLayout *layout = new QGridLayout(this);
 
     QLabel *icon = new QLabel();
-    icon->setPixmap(QPixmap(":/run_environment/graphics/midieditor.png").scaledToWidth(80, Qt::SmoothTransformation));
+    icon->setPixmap(Appearance::appLogo().scaledToWidth(80, Qt::SmoothTransformation));
     icon->setFixedSize(80, 80);
     layout->addWidget(icon, 0, 0, 3, 1);
 

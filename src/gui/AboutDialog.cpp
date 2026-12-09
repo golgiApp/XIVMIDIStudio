@@ -36,11 +36,11 @@ AboutDialog::AboutDialog(QWidget *parent)
     setMaximumHeight(450);
     setWindowTitle(tr("About"));
     // Note: setWindowIcon doesn't use QAction, so we keep the direct approach
-    setWindowIcon(Appearance::adjustIconForDarkMode(":/run_environment/graphics/icon.png"));
+    setWindowIcon(Appearance::appIcon());
     QGridLayout *layout = new QGridLayout(this);
 
     QLabel *icon = new QLabel();
-    QPixmap iconPixmap = Appearance::adjustIconForDarkMode(QPixmap(":/run_environment/graphics/midieditor.png"), "midieditor");
+    QPixmap iconPixmap = Appearance::appLogo();
     icon->setPixmap(iconPixmap.scaledToWidth(80, Qt::SmoothTransformation));
     icon->setFixedSize(80, 80);
     layout->addWidget(icon, 0, 0, 3, 1);

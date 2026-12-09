@@ -8,7 +8,9 @@ https://github.com/golgiApp/XIVMIDIStudio/releases
 
 - Add the **Logic** skin, modeled on Logic Pro X, as the default: graphite panels and gradient buttons with Logic-blue highlights, solid track-coloured regions with light note marks, M/S keys on track headers, green master volume and blue zoom strips, green Play / red Record while active, and a Piano Roll with rounded track-coloured notes and rows striped by key colour. The previous UI remains as **Classic** under Settings > Appearance > Skin and the choice persists; every install switches to Logic once (earlier builds force-saved the old theme, which survives an uninstall).
 - Keep the Arrangement zoom sliders at a fixed width so a crowded control bar can no longer shrink them to a bare handle.
-- Replace the application icon, window icon, About/dialog logo, installer logo, installer .exe icon, Debian icon and manual logo with the new "Track Stack" icon (`scripts/generate_icons.py` regenerates every size/format).
+- Replace the application icon, window icon, About/dialog logo, installer logo, installer .exe icon, Debian icon and manual logo with the new XMS icon (`scripts/generate_icons.py` regenerates every size/format from `scripts/branding/welcome-sheet.png`).
+- Add an App Icon option in Settings → Appearance with eight palettes: Crystal and gold, Crystal and gold (trimmed), Party roles, Party roles (trimmed), Heavensward ice, Stormblood crimson, Shadowbringers violet and Dawntrail sunset. Party roles (trimmed) is the default and is used for the .exe, desktop and installer icons.
+- The installer shows the XMS welcome image on its first and last pages.
 - Condense global visibility and audibility to one stateful menu entry each (Show/Hide All Tracks, Mute/Unmute All Tracks); they act on tracks only and clear stale channel mute/hide flags so individual track controls work afterwards.
 - Apply chord voice filters to drum tracks like any other track.
 - Rename Export Naming to Project Information and save initials/format preferences immediately.

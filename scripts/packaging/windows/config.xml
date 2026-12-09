@@ -8,6 +8,9 @@
     <InstallerApplicationIcon>midieditor</InstallerApplicationIcon>
     <InstallerWindowIcon>package.png</InstallerWindowIcon>
     <Logo>midieditor.png</Logo>
+    <!-- Welcome-page image (163x330). Qt hides the watermark while the page list is shown. -->
+    <Watermark>watermark.png</Watermark>
+    <WizardShowPageList>false</WizardShowPageList>
     <RunProgram>@TargetDir@/XIVMidiStudio.exe</RunProgram>
     <RunProgramArguments/>
     <RunProgramDescription>Launch XIV MIDI Studio</RunProgramDescription>

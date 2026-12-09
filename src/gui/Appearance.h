@@ -8,6 +8,8 @@
 #include <QMap>
 #include <QString>
 #include <QSet>
+#include <QIcon>
+#include <QPixmap>
 
 // Forward declarations
 class QAction;
@@ -419,6 +421,29 @@ public:
      * \brief Applies the current style to the application.
      */
     static void applyStyle();
+
+    // === App icon ===
+    // The app icon comes in several colour palettes; the chosen one is used for
+    // window/taskbar icons and dialog logos. The .exe and installer always carry
+    // the default palette.
+
+    /** \brief Palette ids in menu order. */
+    static QStringList appIconIds();
+
+    /** \brief Translated display name of a palette id. */
+    static QString appIconName(const QString &id);
+
+    /** \brief The chosen palette id (default "roles_trim"). */
+    static QString appIconId();
+
+    /** \brief Chooses a palette, saves it, and updates every open window's icon. */
+    static void setAppIconId(const QString &id);
+
+    /** \brief The chosen app icon. */
+    static QIcon appIcon();
+
+    /** \brief The chosen app icon as a pixmap, for dialog logos. */
+    static QPixmap appLogo();
 
     // === Skin colour mapping ===
     // The workspace hard-codes its (Classic) slate-blue colours in widget stylesheets and
@@ -854,6 +879,7 @@ private:
 
     /** \brief List of enabled toolbar actions */
     static QStringList _toolbarEnabledActions;
+    static QString _appIconId;
 
     /** \brief Whether the toolbar is visible */
     static bool _toolbarVisible;

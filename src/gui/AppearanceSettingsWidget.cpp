@@ -174,6 +174,19 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
     scrollRowLayout->addWidget(_accentKeyHighlightCheckBox);
     
     styleLayout->addLayout(scrollRowLayout, 4, 1);
+
+    styleLayout->addWidget(new QLabel(tr("App Icon")), 5, 0);
+    QComboBox *appIconCombo = new QComboBox(this);
+    appIconCombo->setIconSize(QSize(20, 20));
+    for (const QString &id : Appearance::appIconIds()) {
+        appIconCombo->addItem(QIcon(QStringLiteral(":/run_environment/graphics/appicons/%1.png").arg(id)),
+                              Appearance::appIconName(id), id);
+    }
+    appIconCombo->setCurrentIndex((std::max)(0, appIconCombo->findData(Appearance::appIconId())));
+    connect(appIconCombo, &QComboBox::currentIndexChanged, this, [appIconCombo](int index) {
+        Appearance::setAppIconId(appIconCombo->itemData(index).toString());
+    });
+    styleLayout->addWidget(appIconCombo, 5, 1);
     
     bottomGrid->addWidget(styleGroup, 0, 0);
 

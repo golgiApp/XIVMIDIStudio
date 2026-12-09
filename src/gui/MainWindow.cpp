@@ -315,7 +315,8 @@ MainWindow::MainWindow(QString initFile)
         "QScrollBar::add-line, QScrollBar::sub-line { width:0; height:0; }"
         "QScrollBar::add-page, QScrollBar::sub-page { background:none; }"));
     // Note: setWindowIcon doesn't use QAction, so we keep the direct approach
-    setWindowIcon(Appearance::adjustIconForDarkMode(":/run_environment/graphics/icon.png"));
+    QApplication::setWindowIcon(Appearance::appIcon());
+    setWindowIcon(Appearance::appIcon());
 
     QWidget *central = new QWidget(this);
     QGridLayout *centralLayout = new QGridLayout(central);

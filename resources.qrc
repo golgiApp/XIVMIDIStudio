@@ -79,6 +79,14 @@
         <file>run_environment/graphics/trackwidget/visible.png</file>
         <file>run_environment/graphics/icon.png</file>
         <file>run_environment/graphics/midieditor.png</file>
+        <file>run_environment/graphics/appicons/crystal.png</file>
+        <file>run_environment/graphics/appicons/crystal_trim.png</file>
+        <file>run_environment/graphics/appicons/roles.png</file>
+        <file>run_environment/graphics/appicons/roles_trim.png</file>
+        <file>run_environment/graphics/appicons/heavensward.png</file>
+        <file>run_environment/graphics/appicons/stormblood.png</file>
+        <file>run_environment/graphics/appicons/shadowbringers.png</file>
+        <file>run_environment/graphics/appicons/dawntrail.png</file>
         <file>CONTRIBUTORS</file>
     </qresource>
 </RCC>

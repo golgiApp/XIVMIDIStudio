@@ -140,6 +140,7 @@ bool Appearance::_toolbarTwoRowMode = false;
 bool Appearance::_toolbarCustomizeEnabled = false;
 QStringList Appearance::_toolbarActionOrder = QStringList();
 QStringList Appearance::_toolbarEnabledActions = QStringList();
+QString Appearance::_appIconId = QStringLiteral("roles_trim");
 bool Appearance::_toolbarVisible = false;
 bool Appearance::_shuttingDown = false;
 bool Appearance::_skipSettingsSave = false;
@@ -167,6 +168,8 @@ void Appearance::init(QSettings *settings) {
         settings->setValue("application_theme", static_cast<int>(_applicationTheme));
         settings->setValue("ui_skin_logic_migrated", true);
     }
+    _appIconId = settings->value("app_icon_palette", QStringLiteral("roles_trim")).toString();
+    if (!appIconIds().contains(_appIconId)) _appIconId = QStringLiteral("roles_trim");
     _smoothPlaybackScrolling = settings->value("rendering/smooth_playback_scroll", false).toBool();
     _accentKeyHighlight = settings->value("accent_key_highlight", false).toBool();
 
@@ -346,6 +349,7 @@ void Appearance::writeSettings(QSettings *settings) {
     settings->setValue("show_marker_guide_lines", _showMarkerGuideLines);
     settings->setValue("color_preset", static_cast<int>(_colorPreset));
     settings->setValue("application_theme", static_cast<int>(_applicationTheme));
+    settings->setValue("app_icon_palette", _appIconId);
     settings->setValue("rendering/smooth_playback_scroll", _smoothPlaybackScrolling);
     settings->setValue("accent_key_highlight", _accentKeyHighlight);
     settings->setValue("application_style", _applicationStyle);
@@ -1149,6 +1153,46 @@ QStringList Appearance::availableStyles() {
     styles.sort();
     
     return styles;
+}
+
+QStringList Appearance::appIconIds() {
+    return {QStringLiteral("crystal"), QStringLiteral("crystal_trim"), QStringLiteral("roles"),
+            QStringLiteral("roles_trim"), QStringLiteral("heavensward"), QStringLiteral("stormblood"),
+            QStringLiteral("shadowbringers"), QStringLiteral("dawntrail")};
+}
+
+QString Appearance::appIconName(const QString &id) {
+    if (id == QLatin1String("crystal")) return QObject::tr("Crystal and gold");
+    if (id == QLatin1String("crystal_trim")) return QObject::tr("Crystal and gold, trimmed");
+    if (id == QLatin1String("roles")) return QObject::tr("Party roles");
+    if (id == QLatin1String("roles_trim")) return QObject::tr("Party roles, trimmed");
+    if (id == QLatin1String("heavensward")) return QObject::tr("Heavensward ice");
+    if (id == QLatin1String("stormblood")) return QObject::tr("Stormblood crimson");
+    if (id == QLatin1String("shadowbringers")) return QObject::tr("Shadowbringers violet");
+    if (id == QLatin1String("dawntrail")) return QObject::tr("Dawntrail sunset");
+    return id;
+}
+
+QString Appearance::appIconId() {
+    return _appIconId;
+}
+
+QIcon Appearance::appIcon() {
+    return QIcon(QStringLiteral(":/run_environment/graphics/appicons/%1.png").arg(_appIconId));
+}
+
+QPixmap Appearance::appLogo() {
+    return QPixmap(QStringLiteral(":/run_environment/graphics/appicons/%1.png").arg(_appIconId));
+}
+
+void Appearance::setAppIconId(const QString &id) {
+    if (!appIconIds().contains(id)) return;
+    _appIconId = id;
+    save();
+    const QIcon icon = appIcon();
+    QApplication::setWindowIcon(icon);
+    const auto windows = QApplication::topLevelWidgets();
+    for (QWidget *w : windows) w->setWindowIcon(icon);
 }
 
 QColor Appearance::skin(const QColor &color) {
