@@ -402,7 +402,7 @@ static float curveAt(const std::vector<std::pair<float, float>> &curve, float l)
         if (l <= curve[i].first) {
             const auto &a = curve[i - 1];
             const auto &b = curve[i];
-            const float t = (l - a.first) / std::max(1e-6f, b.first - a.first);
+            const float t = (l - a.first) / (std::max)(1e-6f, b.first - a.first);
             return a.second + t * (b.second - a.second);
         }
     }
@@ -415,14 +415,14 @@ QColor recolor(const QColor &color, const SkinSpec &spec) {
     color.getHslF(&h, &s, &l, &a);
     const float hueDeg = h < 0 ? -1.0f : h * 360.0f;
     if (s < 0.30f || l > 0.85f || l < 0.08f || hueDeg < 0) {
-        const float out = std::clamp(curveAt(spec.curve, l), 0.0f, 1.0f);
+        const float out = (std::clamp)(curveAt(spec.curve, l), 0.0f, 1.0f);
         float sat = spec.greySat;
-        if (spec.greySatFade) sat *= std::clamp((0.80f - out) / 0.45f, 0.0f, 1.0f);
+        if (spec.greySatFade) sat *= (std::clamp)((0.80f - out) / 0.45f, 0.0f, 1.0f);
         return QColor::fromHslF(spec.greyHue / 360.0f, sat, out, a);
     }
     if (spec.accentHue >= 0 && hueDeg >= 190.0f && hueDeg <= 232.0f) {
-        return QColor::fromHslF(spec.accentHue / 360.0f, std::clamp(s * spec.accentSatScale, 0.0f, 1.0f),
-                                std::clamp(l * spec.accentLightScale, 0.0f, 1.0f), a);
+        return QColor::fromHslF(spec.accentHue / 360.0f, (std::clamp)(s * spec.accentSatScale, 0.0f, 1.0f),
+                                (std::clamp)(l * spec.accentLightScale, 0.0f, 1.0f), a);
     }
     return color;
 }
