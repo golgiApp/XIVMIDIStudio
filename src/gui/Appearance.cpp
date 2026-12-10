@@ -1235,7 +1235,7 @@ QImage Appearance::ff7WindowImage(const QSize &size, bool frame) {
         cache.clear();
         cachedColors = _ff7WindowColors;
     }
-    const QSize s(std::max(2, size.width()), std::max(2, size.height()));
+    const QSize s((std::max)(2, size.width()), (std::max)(2, size.height()));
     const QString key = QStringLiteral("%1x%2%3").arg(s.width()).arg(s.height()).arg(frame ? 'f' : 'p');
     auto it = cache.constFind(key);
     if (it != cache.constEnd()) return it.value();
