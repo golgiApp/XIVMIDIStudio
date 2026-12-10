@@ -5,7 +5,7 @@
 <img width="2560" height="1015" alt="image" src="https://github.com/user-attachments/assets/61848ed0-853f-40aa-b806-b334ee320590" />
 
 
-**Arrange like a producer with XIV MIDI Studio, a MIDI-focused digital audio workstation built for Final Fantasy XIV Bard Performance.**
+**Arrange like a producer with XIV MIDI Studio, a MIDI-focused digital audio workstation built for Final Fantasy XIV bard editing and performance.**
 
 XIV MIDI Studio brings Meowchestra’s MidiEditor features into a workspace inspired by Logic Pro X, Ableton Live, and Soundtrap. Open a MIDI file, assign SoundFont instruments, edit your arrangement and notes, save your work as a self-contained `.xms` project, and export a separate standard MIDI file.
 
