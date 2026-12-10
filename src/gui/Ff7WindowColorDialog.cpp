@@ -12,14 +12,27 @@
 #include <QPainterPath>
 #include <QPushButton>
 #include <QSlider>
+#include <QTimer>
 #include <QVBoxLayout>
 
 namespace {
 
-// Repaints every window so the new blend shows at once.
+// Repaints every window so the new blend shows at once, and shortly after the
+// last change re-applies the skin so every blue in FF Classic follows the corners.
 void refreshWindows() {
     const auto widgets = QApplication::allWidgets();
     for (QWidget *w : widgets) w->update();
+    static QTimer *restyle = nullptr;
+    if (!restyle) {
+        restyle = new QTimer(qApp);
+        restyle->setSingleShot(true);
+        restyle->setInterval(150);
+        QObject::connect(restyle, &QTimer::timeout, []() {
+            Appearance::applyStyle();
+            Appearance::forceColorRefresh();
+        });
+    }
+    restyle->start();
 }
 
 // The window preview: the four-corner blend with a handle on each corner.

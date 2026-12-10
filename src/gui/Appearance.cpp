@@ -182,6 +182,7 @@ void Appearance::init(QSettings *settings) {
                                            defaults.at(i).name()).toString());
             _ff7WindowColors.append(c.isValid() ? c : defaults.at(i));
         }
+        setFf7WindowColors(_ff7WindowColors);
     }
     _appIconId = settings->value("app_icon_palette", QStringLiteral("roles_trim")).toString();
     if (!appIconIds().contains(_appIconId)) _appIconId = QStringLiteral("roles_trim");
@@ -1225,6 +1226,8 @@ QList<QColor> Appearance::ff7WindowColors() {
 void Appearance::setFf7WindowColors(const QList<QColor> &colors) {
     if (colors.size() != 4) return;
     _ff7WindowColors = colors;
+    const QColor corners[4] = {colors.at(0), colors.at(1), colors.at(2), colors.at(3)};
+    ThemePalettes::setFf7Corners(corners);
 }
 
 QImage Appearance::ff7WindowImage(const QSize &size, bool frame) {
