@@ -168,6 +168,12 @@ namespace ThemePalettes {
      */
     void setFf7Corners(const QColor corners[4]);
 
+    /**
+     * \brief What an FF Classic colour would become with the given corners, without
+     * changing the skin. Used for the cheap preview in the Window Colours dialog.
+     */
+    QColor ff7TintFor(const QColor &color, const QColor corners[4]);
+
     /** \brief Registers the bundled skin fonts with Qt (once). */
     void loadSkinFonts();
 
