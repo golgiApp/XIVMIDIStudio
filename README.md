@@ -1,4 +1,6 @@
-# XIV MIDI Studio
+<img width="3000" height="1000" alt="XIV MIDI Studio card_2" src="https://github.com/user-attachments/assets/52f56e83-f034-4734-8b3d-e809f08afe82" />
+
+
 
 <img width="2560" height="1015" alt="image" src="https://github.com/user-attachments/assets/61848ed0-853f-40aa-b806-b334ee320590" />
 
