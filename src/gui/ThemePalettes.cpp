@@ -8,6 +8,7 @@
 #include <QRegularExpression>
 
 #include <algorithm>
+#include <cmath>
 
 namespace ThemePalettes {
 
@@ -409,7 +410,14 @@ static float curveAt(const std::vector<std::pair<float, float>> &curve, float l)
     return curve.back().second;
 }
 
+static QColor recolorBase(const QColor &color, const SkinSpec &spec);
+
 QColor recolor(const QColor &color, const SkinSpec &spec) {
+    const QColor out = recolorBase(color, spec);
+    return spec.post && out.isValid() ? spec.post(out) : out;
+}
+
+static QColor recolorBase(const QColor &color, const SkinSpec &spec) {
     if (!color.isValid()) return color;
     float h, s, l, a;
     color.getHslF(&h, &s, &l, &a);
@@ -1107,6 +1115,64 @@ static SkinSpec makeFFXivDark() {
     return s;
 }
 
+// FF Classic follows the user's window colours: every window blue in the skin is
+// re-hued, re-saturated and darkened or lightened to match the corners' average.
+// Silver frames, white text and track colours are left alone.
+static QColor s_ff7Base = QColor(0, 50, 134); // average of FF7's default corners
+
+static QColor ff7Tint(const QColor &color) {
+    if (!color.isValid()) return color;
+    float h, s, l, a;
+    color.getHslF(&h, &s, &l, &a);
+    const float hue = h * 360.0f;
+    if (h < 0 || s < 0.08f || hue < 180.0f || hue > 255.0f) return color;
+    float bh, bs, bl, ba;
+    s_ff7Base.getHslF(&bh, &bs, &bl, &ba);
+    constexpr float defaultHue = 218.0f, defaultLight = 0.26f;
+    const float newHue = bh < 0 ? hue : std::fmod(bh * 360.0f + (hue - defaultHue) + 720.0f, 360.0f);
+    const float k = (std::clamp)(bl / defaultLight, 0.35f, 2.4f);
+    const float newLight = l < 0.62f ? (std::min)(0.92f, l * k) : l;
+    return QColor::fromHslF(newHue / 360.0f, (std::clamp)(s * bs, 0.0f, 1.0f), newLight, a);
+}
+
+static SkinSpec makeFFClassic();
+
+static const SkinSpec &ffClassicTinted() {
+    static SkinSpec spec;
+    static QColor builtFor;
+    if (!builtFor.isValid() || builtFor != s_ff7Base) {
+        spec = makeFFClassic();
+        for (QColor *c : {&spec.stripWhite, &spec.stripBlack, &spec.keyWhite, &spec.keyBlack, &spec.keyWhiteHover,
+                          &spec.keyBlackHover, &spec.keyWhiteSelected, &spec.keyBlackSelected, &spec.keyWhiteActive,
+                          &spec.keyBlackActive, &spec.rulerBackground, &spec.velocityBackground, &spec.velocityGrid,
+                          &spec.measureText, &spec.measureBar, &spec.measureLine, &spec.timelineGrid,
+                          &spec.keyLineHighlight, &spec.header, &spec.headerSelected, &spec.lane, &spec.laneSelected,
+                          &spec.headerDivider, &spec.headerName, &spec.headerDetail, &spec.regionOutline,
+                          &spec.regionText, &spec.regionNote, &spec.regionSelectedFrame, &spec.noteOutline,
+                          &spec.noteSelectedOutline, &spec.noteSelectedFill, &spec.noteLabelColor, &spec.muteOn,
+                          &spec.muteOnBottom, &spec.soloOn, &spec.soloOnBottom, &spec.soloOnText,
+                          &spec.instrumentFill, &spec.instrumentBorder, &spec.iconTint, &spec.glyph, &spec.caption})
+            *c = ff7Tint(*c);
+        const auto tint = [](const QColor &c) { return ff7Tint(c); };
+        spec.extraStyleSheet = mapStyleSheetColors(spec.extraStyleSheet, tint);
+        for (auto it = spec.extraWidgetStyleSheet.begin(); it != spec.extraWidgetStyleSheet.end(); ++it)
+            it.value() = mapStyleSheetColors(it.value(), tint);
+        spec.post = tint;
+        builtFor = s_ff7Base;
+    }
+    return spec;
+}
+
+void setFf7Corners(const QColor corners[4]) {
+    int r = 0, g = 0, b = 0;
+    for (int i = 0; i < 4; ++i) {
+        r += corners[i].red();
+        g += corners[i].green();
+        b += corners[i].blue();
+    }
+    s_ff7Base = QColor(r / 4, g / 4, b / 4);
+}
+
 // === Final Fantasy skins ===
 // Fonts are freely licensed (SIL OFL) look-alikes, bundled in run_environment/fonts:
 // Pixelify Sans (Classic), Rajdhani (Modern), Fira Sans + Oswald (XIV Dark).
@@ -1178,7 +1244,7 @@ const SkinSpec &skinSpec(int applicationTheme) {
     static const SkinSpec flStudio = makeFLStudio();
     static const SkinSpec oldSchool = makeOldSchool();
     static const SkinSpec ableton = makeAbleton();
-    static const SkinSpec ffClassic = makeFFClassic();
+    const SkinSpec &ffClassic = ffClassicTinted();
     static const SkinSpec ffModern = makeFFModern();
     static const SkinSpec ffXivDark = makeFFXivDark();
     switch (applicationTheme) {

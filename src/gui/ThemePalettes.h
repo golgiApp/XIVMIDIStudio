@@ -155,10 +155,18 @@ namespace ThemePalettes {
         QColor caption;                   ///< Windows title bar colour
         QString extraStyleSheet;          ///< Appended to the application stylesheet
         QHash<QString, QString> extraWidgetStyleSheet; ///< Appended per panel objectName
+        std::function<QColor(const QColor &)> post; ///< Final adjustment of every recoloured colour (FF Classic)
     };
 
     /** \brief The spec of a skin built on Logic, by its ApplicationTheme value. */
     const SkinSpec &skinSpec(int applicationTheme);
+
+    /**
+     * \brief Sets FF Classic's window corner colours (top-left, top-right,
+     * bottom-left, bottom-right). Every blue in the FF Classic skin follows their
+     * average, so the whole skin takes on the chosen colours.
+     */
+    void setFf7Corners(const QColor corners[4]);
 
     /** \brief Registers the bundled skin fonts with Qt (once). */
     void loadSkinFonts();
