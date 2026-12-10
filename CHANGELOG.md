@@ -16,7 +16,7 @@ https://github.com/golgiApp/XIVMIDIStudio/releases
 - Centre the track instrument icons in their buttons.
 - Piano keys keep a fixed length when the GM drum map is off.
 - New skins built on the Logic layout (every control stays in the same place): Soundtrap, FL Studio, Old School, Ableton, FF Classic, FF Modern and FF XIV Dark.
-- FF Classic: pick a colour for each window corner (Settings > Appearance), as in Final Fantasy VII's Config menu; windows blend between them, and every blue in the skin (panels, buttons, sliders, rulers, Piano Roll) follows the chosen colours.
+- FF Classic: pick a colour for each window corner (Settings > Appearance), as in Final Fantasy VII's Config menu; windows blend between them, and every blue in the skin (panels, buttons, sliders, rulers, Piano Roll) follows the chosen colours. The Window Colours dialog previews changes in its own window and only recolours the app when you click Apply or OK, so dragging the sliders no longer makes XMS stop responding.
 - Bundled SIL Open Font License fonts for the Final Fantasy skins: Pixelify Sans, Rajdhani, Oswald and Fira Sans.
 
 ## [0.4.4] - 2026-12-09

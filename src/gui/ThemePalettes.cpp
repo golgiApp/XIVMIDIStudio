@@ -1120,19 +1120,35 @@ static SkinSpec makeFFXivDark() {
 // Silver frames, white text and track colours are left alone.
 static QColor s_ff7Base = QColor(0, 50, 134); // average of FF7's default corners
 
-static QColor ff7Tint(const QColor &color) {
+static QColor ff7TintWithBase(const QColor &color, const QColor &base) {
     if (!color.isValid()) return color;
     float h, s, l, a;
     color.getHslF(&h, &s, &l, &a);
     const float hue = h * 360.0f;
     if (h < 0 || s < 0.08f || hue < 180.0f || hue > 255.0f) return color;
     float bh, bs, bl, ba;
-    s_ff7Base.getHslF(&bh, &bs, &bl, &ba);
+    base.getHslF(&bh, &bs, &bl, &ba);
     constexpr float defaultHue = 218.0f, defaultLight = 0.26f;
     const float newHue = bh < 0 ? hue : std::fmod(bh * 360.0f + (hue - defaultHue) + 720.0f, 360.0f);
     const float k = (std::clamp)(bl / defaultLight, 0.35f, 2.4f);
     const float newLight = l < 0.62f ? (std::min)(0.92f, l * k) : l;
     return QColor::fromHslF(newHue / 360.0f, (std::clamp)(s * bs, 0.0f, 1.0f), newLight, a);
+}
+
+static QColor ff7Average(const QColor corners[4]) {
+    int r = 0, g = 0, b = 0;
+    for (int i = 0; i < 4; ++i) {
+        r += corners[i].red();
+        g += corners[i].green();
+        b += corners[i].blue();
+    }
+    return QColor(r / 4, g / 4, b / 4);
+}
+
+static QColor ff7Tint(const QColor &color) { return ff7TintWithBase(color, s_ff7Base); }
+
+QColor ff7TintFor(const QColor &color, const QColor corners[4]) {
+    return ff7TintWithBase(color, ff7Average(corners));
 }
 
 static SkinSpec makeFFClassic();
@@ -1163,15 +1179,7 @@ static const SkinSpec &ffClassicTinted() {
     return spec;
 }
 
-void setFf7Corners(const QColor corners[4]) {
-    int r = 0, g = 0, b = 0;
-    for (int i = 0; i < 4; ++i) {
-        r += corners[i].red();
-        g += corners[i].green();
-        b += corners[i].blue();
-    }
-    s_ff7Base = QColor(r / 4, g / 4, b / 4);
-}
+void setFf7Corners(const QColor corners[4]) { s_ff7Base = ff7Average(corners); }
 
 // === Final Fantasy skins ===
 // Fonts are freely licensed (SIL OFL) look-alikes, bundled in run_environment/fonts:
